@@ -69,7 +69,7 @@ Propozycja w [ADR-ach](docs/adr/README.md), do zatwierdzenia przez zespół: Dja
 
 ## Projekt interfejsu
 
-Link do pliku w Figmie (z prawem podglądu i komentowania dla prowadzącego): do uzupełnienia.
+Link do pliku w Figmie (z prawem podglądu i komentowania dla prowadzącego): [Projekt interfejsu platformy wolontariatu w Figmie](https://www.figma.com/design/4poHa7eTLJUcSht9wN3WhN).
 
 ## Dokumentacja
 
