@@ -1,0 +1,39 @@
+[project]
+name = "wdzpd-backend"
+version = "0.1.0"
+description = "REST API systemu do zarządzania wolontariatem i akcjami społecznymi"
+requires-python = ">=3.12"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "django>=5.2,<5.3",
+    "django-environ>=0.14.0",
+    "djangorestframework>=3.18.3",
+    "drf-spectacular>=0.30.0",
+    "psycopg[binary]>=3.3.10",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# Lista wprost, bo domyślny zestaw zmienia się między wersjami Ruffa: błędy i styl (E, F),
+# sortowanie importów (I), nowsza składnia (UP), częste pomyłki (B), pułapki Django (DJ).
+select = ["E", "F", "I", "UP", "B", "DJ"]
+
+[tool.ruff.lint.per-file-ignores]
+# Migracje generuje Django.
+"*/migrations/*" = ["E501"]
+
+[dependency-groups]
+dev = [
+    "pytest-django>=4.14.0",
+    "ruff>=0.17.7",
+]
