@@ -20,6 +20,8 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: db
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
     ports:
       - "8000:8000"
     volumes:
@@ -45,6 +47,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+  # Przechwytuje wszystkie e-maile z aplikacji; nic nie wychodzi na zewnątrz.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "8025:8025"
 
 volumes:
   db-data:

@@ -94,6 +94,12 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+# Lokalnie Mailpit z Docker Compose. Logowanie i TLS dochodzą z dostawcą SMTP (issue #10).
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Wdzpd <no-reply@localhost>")
+
 REST_FRAMEWORK = {
     # Sesja wystarcza do panelu admina i Swagger UI. JWT dochodzi razem z rejestracją (issue #13).
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
