@@ -10,13 +10,97 @@ Projekt grupowy, wspólny dla trzech przedmiotów (Informatyka, semestr 5, Colle
 
 Wymagania prowadzących: [temat (PPSI2)](https://github.com/krzysztofrewak/cwup/blob/main/projects/ppsi2/2026.md#system-do-zarz%C4%85dzania-wolontariatem-i-akcjami-spo%C5%82ecznymi), [zasady PPSI2](https://github.com/krzysztofrewak/cwup/blob/main/projects/ppsi2.md), [zasady PIG](https://github.com/kamilpiech97/cwup-resources/blob/main/INF/2026-2027/s5/pig/zaliczenie-projektowe.md), [szablon WDZPD](https://github.com/collegiumwitelona/INF-s5-WDZPD-wprowadzenie-do-zarzadzania-projektami-deweloperskimi-template).
 
+## Uruchomienie lokalne
+
+Potrzebne są [Git](https://git-scm.com/) i [Docker Desktop](https://www.docker.com/products/docker-desktop/) (musi być włączony). Do pracy nad frontendem także [Node.js 24](https://nodejs.org/).
+
+```
+git clone https://github.com/HubertOlszak/Wdzpd.git
+cd Wdzpd
+cp .env.example .env
+docker compose up -d --build --wait
+```
+
+Pierwsze uruchomienie trwa kilka minut, bo Docker pobiera obrazy. Migracje bazy wykonują się same przy starcie backendu. Gdy polecenie się skończy, działają:
+
+| Adres | Co |
+|---|---|
+| <http://localhost:8080> | aplikacja (frontend) |
+| <http://localhost:8000/docs> | dokumentacja API (Swagger UI) |
+| <http://localhost:8000/health> | stan backendu i połączenia z bazą |
+| <http://localhost:8000/admin/> | panel admina Django |
+| <http://localhost:8025> | Mailpit: wszystkie e-maile wysłane przez aplikację |
+
+Do panelu admina i do zapisu przez API potrzebne jest konto administratora:
+
+```
+docker compose exec backend python manage.py createsuperuser
+```
+
+Pozostałe przydatne polecenia:
+
+| Polecenie | Co robi |
+|---|---|
+| `docker compose up -d --build --wait` | uruchamia wszystko; powtórz po każdym `git pull` |
+| `docker compose logs -f backend` | pokazuje logi backendu |
+| `docker compose down` | wyłącza wszystko, dane w bazie zostają |
+| `docker compose down -v` | wyłącza wszystko i **kasuje bazę** |
+
+## Praca nad kodem
+
+1. Gałąź na jedno zadanie, np. `feat/lista-akcji`, z aktualnego `main`.
+2. Zmiany razem z testami. Przed wysłaniem uruchom sprawdzenia z tabel niżej; te same robi CI.
+3. Pull request do `main` z numerem issue w opisie, np. `Closes #17`.
+4. Scalamy, gdy CI jest zielone. Do `main` nie wysyłamy nic bezpośrednio.
+
+### Backend
+
+Kod z `backend/` jest podłączony do kontenera, więc zmiany widać od razu. Polecenia uruchamiamy w kontenerze, bo GeoDjango wymaga bibliotek, których nie ma w Windows.
+
+| Polecenie | Co robi |
+|---|---|
+| `docker compose exec backend pytest` | testy |
+| `docker compose exec backend ruff format .` | formatowanie |
+| `docker compose exec backend ruff check .` | lint |
+| `docker compose exec backend python manage.py makemigrations` | nowa migracja po zmianie modeli |
+| `docker compose exec backend python manage.py migrate` | wykonanie migracji |
+| `docker compose exec backend uv add NAZWA` | nowa biblioteka |
+
+Nowy moduł najłatwiej zrobić na wzór `backend/dictionaries/` (model, serializer, widok, adresy, testy):
+
+1. Utwórz katalog modułu z takim samym układem plików, także `migrations/__init__.py`.
+2. Dopisz moduł do `INSTALLED_APPS` w `backend/config/settings.py`, a jego `urls.py` do `api_v1` w `backend/config/urls.py`.
+3. Uruchom `makemigrations` i `migrate`.
+
+Widoki są domyślnie dostępne tylko po zalogowaniu. Publiczny widok musi to jawnie zadeklarować przez `permission_classes`.
+
+### Frontend
+
+Przy uruchomionym Docker Compose, w katalogu `frontend/`:
+
+```
+npm install
+npm run dev
+```
+
+Aplikacja działa wtedy pod <http://localhost:5173> i odświeża się po każdej zmianie. Wersja pod <http://localhost:8080> zmienia się dopiero po przebudowaniu obrazu.
+
+| Polecenie | Co robi |
+|---|---|
+| `npm test` | testy |
+| `npm run lint` | lint |
+| `npm run typecheck` | sprawdzenie typów |
+| `npm install NAZWA` | nowa biblioteka |
+
+Adresy API budujemy przez `apiUrl()` z `frontend/src/api/client.ts`.
+
 ## Zespół
 
 | Osoba | GitHub |
 |---|---|
 | Maciej Bułhak | [Bulileusz](https://github.com/Bulileusz) |
 | Małgorzata Bułhak | [mbulhak](https://github.com/mbulhak) |
-| Jakub Jagaczyński | do uzupełnienia |
+| Jakub Jagaczyński | [MorderousGodd](https://github.com/MorderousGodd) |
 | Hubert Olszak | [HubertOlszak](https://github.com/HubertOlszak) |
 
 ## Role
