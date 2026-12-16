@@ -1,0 +1,71 @@
+name: CI
+
+# Bez filtrów ścieżek: pominięte sprawdzenie, które jest wymagane na main, blokowałoby scalenie PR-a.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Nowy commit w PR-ze przerywa sprawdzanie poprzedniego; na main każdy przebieg dobiega końca.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgis/postgis:17-3.5
+        # Te same wartości co w .env.example, z którego korzysta backend.
+        env:
+          POSTGRES_DB: wdzpd
+          POSTGRES_USER: wdzpd
+          POSTGRES_PASSWORD: wdzpd
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U wdzpd -d wdzpd"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      RUN: docker run --rm --network host --env-file .env.example backend
+    steps:
+      - uses: actions/checkout@v7
+      # Ten sam obraz co lokalnie, więc wersje Pythona, GDAL i uv są zapisane tylko w Dockerfile.
+      - name: Budowanie obrazu
+        run: docker build --tag backend backend
+      - name: Formatowanie
+        run: $RUN ruff format --check .
+      - name: Lint
+        run: $RUN ruff check .
+      - name: Testy
+        run: $RUN pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typy
+        run: npm run typecheck
+      - name: Testy
+        run: npm test
+      - name: Budowanie
+        run: npm run build
