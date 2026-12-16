@@ -48,9 +48,11 @@ Pozostałe przydatne polecenia:
 
 ## Praca nad kodem
 
-1. Gałąź na jedno zadanie, np. `feat/lista-akcji`, z aktualnego `main`.
+Zadania są na [tablicy projektu](https://github.com/users/Bulileusz/projects/1), z osobnym widokiem dla każdego sprintu. Nowe issue trzeba do niej dodać ręcznie: w issue po prawej stronie, Projects → Wdzpd.
+
+1. Zadanie z tablicy przesuń do kolumny „W toku” i załóż dla niego gałąź z aktualnego `main`, np. `feat/lista-akcji`.
 2. Zmiany razem z testami. Przed wysłaniem uruchom sprawdzenia z tabel niżej; te same robi CI.
-3. Pull request do `main` z numerem issue w opisie, np. `Closes #17`.
+3. Pull request do `main` z numerem issue w opisie, np. `Closes #17`, a zadanie w kolumnie „Do przeglądu”. Po scaleniu issue zamyka się i samo przechodzi do „Gotowe”.
 4. Scalamy, gdy CI jest zielone. Do `main` nie wysyłamy nic bezpośrednio.
 
 ### Backend
@@ -161,3 +163,4 @@ Link do pliku w Figmie (z prawem podglądu i komentowania dla prowadzącego): [P
 - [Decyzje architektoniczne (ADR)](docs/adr/README.md)
 - [Event storming](docs/event-storming.md)
 - [Plan pracy i sprinty](docs/plan-pracy.md)
+- [Tablica projektu](https://github.com/users/Bulileusz/projects/1)

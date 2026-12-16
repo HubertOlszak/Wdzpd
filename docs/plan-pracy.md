@@ -1,6 +1,6 @@
 # Plan pracy
 
-Stan na 2026-12-14. Role i ich zakres opisuje [README](../README.md#role). Zadania z tego planu trafiają na tablicę projektu jako issues przypisane do osób; tablica jest źródłem prawdy o stanie prac.
+Stan na 2026-12-14. Role i ich zakres opisuje [README](../README.md#role). Zadania z tego planu są na [tablicy projektu](https://github.com/users/Bulileusz/projects/1) jako issues przypisane do osób; tablica jest źródłem prawdy o stanie prac.
 
 ## Terminy
 
