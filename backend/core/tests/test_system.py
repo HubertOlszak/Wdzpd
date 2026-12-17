@@ -44,7 +44,7 @@ def test_no_missing_migrations():
 
 @pytest.mark.django_db
 def test_passwords_use_argon2():
-    user = get_user_model().objects.create_user("ola", password="długie-hasło-testowe")
+    user = get_user_model().objects.create_user("ola@example.com", password="długie-hasło-testowe")
 
     assert user.password.startswith("argon2")
 

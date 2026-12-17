@@ -9,3 +9,6 @@ __pycache__/
 # Node.js
 node_modules/
 dist/
+
+# Pliki wgrane lokalnie (logo organizacji, PDF-y)
+backend/media/

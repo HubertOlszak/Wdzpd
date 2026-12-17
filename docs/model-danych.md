@@ -1,0 +1,194 @@
+# Model danych
+
+Model całego systemu na podstawie [założeń](za%C5%82o%C5%BCenia.md) i [event stormingu](event-storming.md). Tabele rdzenia (konta, słowniki, organizacje, akcje, zgłoszenia) są już w kodzie. Tabele realizacji, potwierdzeń, powiadomień i logów to propozycja dla modułów Huberta: autor modułu może je zmienić, a wtedy poprawia też ten diagram.
+
+Nazwy w diagramie to nazwy modeli i pól w kodzie (`backend/`). Typ `point` to `geography(Point, 4326)` z PostGIS ([ADR-004](adr/004-baza-postgresql-postgis.md)).
+
+## Diagram
+
+```mermaid
+erDiagram
+    USER }o--o{ SKILL : "ma umiejętności"
+    USER }o--o{ CATEGORY : "interesuje się"
+    USER ||--o{ MEMBERSHIP : "jest organizatorem"
+    ORGANIZATION ||--o{ MEMBERSHIP : "ma organizatorów"
+    ORGANIZATION ||--o{ EVENT : "organizuje"
+    CATEGORY ||--o{ EVENT : "określa rodzaj"
+    EVENT }o--o{ SKILL : "wymaga"
+    EVENT ||--o{ SIGNUP : "ma zgłoszenia"
+    USER ||--o{ SIGNUP : "składa"
+    SIGNUP ||--o| ATTENDANCE : "ma obecność"
+    SIGNUP ||--o{ CERTIFICATE : "dostaje potwierdzenia"
+    CERTIFICATE |o--o| CERTIFICATE : "zastępuje"
+    USER ||--o{ FOLLOW : "obserwuje"
+    ORGANIZATION ||--o{ FOLLOW : "jest obserwowana"
+    USER ||--o{ NOTIFICATION : "otrzymuje"
+    USER ||--o| NOTIFICATION_SETTINGS : "ustawia"
+    USER |o--o{ APP_LOG : "wywołuje"
+
+    USER {
+        bigint id PK
+        string email UK "logowanie"
+        string password "Argon2"
+        string first_name
+        string last_name
+        bool is_active "false: konto zablokowane"
+        bool is_staff "administrator"
+        string city
+        point location "środek obszaru zainteresowania"
+        int search_radius_km
+        datetime terms_accepted_at
+        bool location_consent
+        datetime date_joined
+    }
+    SKILL {
+        bigint id PK
+        string name UK
+    }
+    CATEGORY {
+        bigint id PK
+        string name UK "rodzaj wolontariatu"
+    }
+    ORGANIZATION {
+        bigint id PK
+        string name
+        text description
+        string logo "plik"
+        string email
+        string phone
+        string website
+        string address
+        string city
+        string nip
+        string krs
+        string status "pending, approved, rejected"
+        text rejection_reason
+        datetime decided_at
+        datetime blocked_at "pusta: niezablokowana"
+        datetime created_at
+    }
+    MEMBERSHIP {
+        bigint id PK
+        bigint organization_id FK
+        bigint user_id FK
+        datetime joined_at
+    }
+    EVENT {
+        bigint id PK
+        bigint organization_id FK
+        bigint category_id FK
+        string title
+        text description
+        string address
+        string city
+        point location "z geokodowania"
+        datetime starts_at
+        datetime ends_at "później niż starts_at"
+        int capacity "co najmniej 1"
+        string status "draft, published, finished, cancelled"
+        datetime created_at
+        datetime updated_at
+    }
+    SIGNUP {
+        bigint id PK
+        bigint event_id FK
+        bigint volunteer_id FK
+        string status "pending, approved, waitlisted, rejected, withdrawn"
+        text comment "komentarz organizatora"
+        datetime created_at "kolejność listy rezerwowej"
+        datetime decided_at
+    }
+    ATTENDANCE {
+        bigint signup_id PK, FK
+        bool present
+        decimal hours "domyślnie czas trwania akcji"
+        bigint marked_by_id FK
+        datetime marked_at
+    }
+    CERTIFICATE {
+        bigint id PK
+        bigint signup_id FK
+        string number UK
+        string verification_code UK "do kodu QR"
+        int version
+        bigint replaces_id FK "poprzednia wersja"
+        string file "PDF"
+        string sha256
+        string volunteer_name "dane z chwili wystawienia"
+        string organization_name
+        string event_title
+        decimal hours
+        bigint issued_by_id FK
+        datetime issued_at
+        datetime revoked_at
+    }
+    FOLLOW {
+        bigint id PK
+        bigint user_id FK
+        bigint organization_id FK
+        datetime created_at
+    }
+    NOTIFICATION {
+        bigint id PK
+        bigint recipient_id FK
+        string kind "np. signup_approved"
+        string title
+        text body
+        string url
+        datetime created_at
+        datetime read_at
+        datetime emailed_at
+    }
+    NOTIFICATION_SETTINGS {
+        bigint user_id PK, FK
+        bool in_app
+        bool email
+        string frequency "immediately, daily"
+    }
+    APP_LOG {
+        bigint id PK
+        datetime created_at
+        string level
+        string kind "np. organization_approved"
+        text message
+        bigint user_id FK
+        string request_id
+        json data "bez haseł i tokenów"
+    }
+```
+
+## Moduły
+
+| Moduł (aplikacja Django) | Tabele | Stan | Issue |
+|---|---|---|---|
+| `accounts` | USER | w kodzie | #12, #13 |
+| `dictionaries` | SKILL, CATEGORY | w kodzie | #12 |
+| `organizations` | ORGANIZATION, MEMBERSHIP | w kodzie | #12, #16 |
+| `events` | EVENT | w kodzie | #12, #17 |
+| `signups` | SIGNUP | w kodzie | #12, #18, #19 |
+| realizacja i potwierdzenia | ATTENDANCE, CERTIFICATE | propozycja | #43, #44 |
+| powiadomienia | FOLLOW, NOTIFICATION, NOTIFICATION_SETTINGS | propozycja | #53 |
+| logi | APP_LOG | propozycja | #55 |
+
+Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z pozostałych.
+
+## Decyzje w modelu
+
+- **Logowanie e-mailem.** Konto nie ma nazwy użytkownika, a adres e-mail jest unikalny bez względu na wielkość liter.
+- **Profil w koncie.** Umiejętności, zainteresowania i obszar są polami użytkownika, bez osobnej tabeli profilu.
+- **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
+- **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.
+- **Lista rezerwowa to zgłoszenia ze statusem `waitlisted`**, w kolejności `created_at`. Osobna tabela kolejki nie jest potrzebna.
+- **Jedno aktywne zgłoszenie na akcję.** Baza nie pozwoli na drugie zgłoszenie oczekujące, zatwierdzone albo na liście rezerwowej. Po wycofaniu albo odrzuceniu można zapisać się ponownie.
+- **Konta z historią nie usuwamy.** Zgłoszenie blokuje usunięcie konta, więc usunięcie na żądanie oznacza anonimizację, a potwierdzenia mają kopię danych z chwili wystawienia.
+- **Akcja kończy się po rozpoczęciu i ma co najmniej jedno miejsce.** Pilnuje tego baza, nie tylko formularz.
+
+## Gorące punkty, od których zależy logika
+
+Model pozwala na każdą odpowiedź na pytania z [event stormingu](event-storming.md#gorące-punkty); rozstrzygnięcia zmieniają tylko logikę modułów:
+
+- 1, 2 i 6: kiedy zgłoszenie trafia na listę rezerwową i czy awans od razu je zatwierdza (#18, #19);
+- 3: kolizje terminów to zapytanie po `starts_at` i `ends_at` zgłoszeń wolontariusza;
+- 4, 5, 7 i 10: terminy wycofania, usuwanie, kończenie i blokada akcji to reguły statusów;
+- 8 i 13: wydawanie i weryfikacja potwierdzeń (#44);
+- 12: członkowie zespołu organizacji działają od razu, bo organizator to wpis w MEMBERSHIP.
