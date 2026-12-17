@@ -1,5 +1,4 @@
 import pytest
-from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
 from dictionaries.models import Skill
@@ -12,16 +11,6 @@ URL = "/api/v1/skills/"
 @pytest.fixture
 def api():
     return APIClient()
-
-
-@pytest.fixture
-def volunteer():
-    return get_user_model().objects.create_user("wolontariusz")
-
-
-@pytest.fixture
-def administrator():
-    return get_user_model().objects.create_user("administrator", is_staff=True)
 
 
 def test_guest_reads_sorted_list(api):

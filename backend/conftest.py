@@ -1,0 +1,60 @@
+"""Wspólne dane testowe dla wszystkich modułów."""
+
+from datetime import timedelta
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.gis.geos import Point
+from django.utils import timezone
+
+from dictionaries.models import Category
+from events.models import Event
+from organizations.models import Organization
+
+WROCLAW = Point(17.038, 51.108, srid=4326)
+LEGNICA = Point(16.161, 51.207, srid=4326)
+
+
+@pytest.fixture
+def volunteer(db):
+    return get_user_model().objects.create_user("wolontariusz@example.com")
+
+
+@pytest.fixture
+def administrator(db):
+    return get_user_model().objects.create_superuser("administrator@example.com")
+
+
+@pytest.fixture
+def organization(db):
+    return Organization.objects.create(
+        name="Fundacja Przykładowa",
+        description="Opis",
+        email="kontakt@example.com",
+        address="ul. Przykładowa 1",
+        city="Legnica",
+        status=Organization.Status.APPROVED,
+    )
+
+
+@pytest.fixture
+def make_event(organization):
+    category = Category.objects.create(name="Ekologia")
+
+    def make(**fields):
+        start = timezone.now() + timedelta(days=7)
+        values = {
+            "organization": organization,
+            "title": "Sprzątanie parku",
+            "description": "Opis",
+            "category": category,
+            "address": "Park Miejski",
+            "city": "Legnica",
+            "location": LEGNICA,
+            "starts_at": start,
+            "ends_at": start + timedelta(hours=3),
+            "capacity": 10,
+        } | fields
+        return Event.objects.create(**values)
+
+    return make

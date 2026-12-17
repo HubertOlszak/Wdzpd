@@ -26,6 +26,9 @@ INSTALLED_APPS = [
     "core",
     "accounts",
     "dictionaries",
+    "organizations",
+    "events",
+    "signups",
 ]
 
 MIDDLEWARE = [
@@ -93,6 +96,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
 # Lokalnie Mailpit z Docker Compose. Logowanie i TLS dochodzą z dostawcą SMTP (issue #10).
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
