@@ -7,6 +7,7 @@ from core.views import HealthView
 
 # Każdy moduł ma własny urls.py; tu tylko dopisujemy go do listy.
 api_v1 = [
+    path("", include("accounts.urls")),
     path("", include("dictionaries.urls")),
 ]
 

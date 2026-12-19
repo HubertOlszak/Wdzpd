@@ -96,6 +96,22 @@ Aplikacja działa wtedy pod <http://localhost:5173> i odświeża się po każdej
 
 Adresy API budujemy przez `apiUrl()` z `frontend/src/api/client.ts`.
 
+### Konta i logowanie
+
+Konta obsługuje django-allauth, wystawiony w API przez dj-rest-auth, a tokeny JWT daje simplejwt ([ADR-005](docs/adr/005-uwierzytelnianie-jwt-i-google.md)). Endpointy są pod `/api/v1/auth/`, w Swagger UI w grupie „auth”. Całą ścieżkę da się przejść w Swagger UI:
+
+1. Rejestracja: `POST /api/v1/auth/registration/` z adresem e-mail, hasłem podanym dwa razy i `"terms_accepted": true`.
+2. Aktywacja: w Mailpit jest link `http://localhost:8080/aktywacja/<klucz>`. Klucz, czyli ostatnią część linku, wysyłamy do `POST /api/v1/auth/registration/verify-email/`. Przed aktywacją konto nie może się zalogować.
+3. Logowanie: `POST /api/v1/auth/login/`. Backend ustawia ciasteczka HttpOnly `access` (token na 15 minut) i `refresh` (na 7 dni, wysyłane tylko do `/api/v1/auth/`), więc kolejne zapytania z tej przeglądarki są już zalogowane.
+4. Reset hasła: `POST /api/v1/auth/password/reset/`, w Mailpit link `http://localhost:8080/nowe-haslo/<uid>/<token>`, a uid, token i nowe hasło idą do `POST /api/v1/auth/password/reset/confirm/`.
+
+Konto założone przez `createsuperuser` ma od razu potwierdzony adres, więc loguje się także przez API.
+
+Dla frontendu:
+- tokenów nie zapisujemy w JavaScripcie (np. w `localStorage`). Przeglądarka sama wysyła ciasteczka, bo frontend i API są pod tym samym adresem dzięki proxy w Vite i nginx;
+- gdy API odpowie 401, wywołujemy `POST /api/v1/auth/token/refresh/` bez treści i powtarzamy zapytanie. Jeśli odświeżenie też da 401, trzeba zalogować się ponownie;
+- frontend potrzebuje stron `/aktywacja/:klucz` i `/nowe-haslo/:uid/:token`, bo do nich prowadzą linki z e-maili. Adres frontendu w linkach ustawia `FRONTEND_URL` w `.env`; przy `npm run dev` wpisz `http://localhost:5173` i uruchom ponownie `docker compose up -d`.
+
 ## Zespół
 
 | Osoba | GitHub |

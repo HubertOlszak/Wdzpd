@@ -23,7 +23,13 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_superuser", True)
         if not (extra_fields["is_staff"] and extra_fields["is_superuser"]):
             raise ValueError("Superużytkownik musi mieć is_staff i is_superuser.")
-        return self._create_user(email, password, **extra_fields)
+        user = self._create_user(email, password, **extra_fields)
+        # Konto zakładane z konsoli (createsuperuser) nie dostaje linku aktywacyjnego,
+        # więc jego adres od razu uznajemy za potwierdzony; inaczej nie zalogowałoby się przez API.
+        from allauth.account.models import EmailAddress
+
+        EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+        return user
 
 
 class User(AbstractUser):
