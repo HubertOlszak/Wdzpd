@@ -1,7 +1,7 @@
 # ADR-005: Uwierzytelnianie: krótki JWT z refresh tokenem i logowanie przez Google (OIDC)
 
 - **Status:** Proponowana
-- **Data:** 2026-11-20
+- **Data:** 2026-11-20, uzupełniona 2026-12-19 o wybór biblioteki ([próba](#6-próba-bibliotek-2026-12-19))
 - **Autorzy:** Maciej Bułhak (propozycja do dyskusji w zespole)
 
 ---
@@ -31,7 +31,7 @@ Access token JWT (djangorestframework-simplejwt) żyje około 15 minut. Refresh 
   - [+] Argon2 to wbudowany hasher Django (wystarczy go ustawić jako pierwszy), a siłę hasła sprawdzają wbudowane walidatory.
 - **Wady:**
   - [-] Access tokenu nie da się unieważnić przed wygaśnięciem, stąd krótki czas życia.
-  - [-] allauth trzeba połączyć z JWT: przez tryb headless allauth albo przez dj-rest-auth. Wybieramy na początku sprintu 1, po próbie obu.
+  - [-] allauth trzeba połączyć z JWT: przez tryb headless allauth albo przez dj-rest-auth. Po próbie obu wybraliśmy dj-rest-auth ([sekcja 6](#6-próba-bibliotek-2026-12-19)).
 
 ### Opcja 2: Sesje Django w ciasteczku
 
@@ -53,7 +53,7 @@ Access token JWT (djangorestframework-simplejwt) żyje około 15 minut. Refresh 
 
 ## 3. Decyzja
 
-**Wybieramy opcję 1: konta i logowanie przez Google w django-allauth, hasła w Argon2, krótki JWT jako access token i rotowany refresh token w ciasteczku HttpOnly (djangorestframework-simplejwt z czarną listą).**
+**Wybieramy opcję 1: konta i logowanie przez Google w django-allauth, hasła w Argon2, krótki JWT jako access token i rotowany refresh token w ciasteczku HttpOnly (djangorestframework-simplejwt z czarną listą). allauth łączymy z JWT przez dj-rest-auth.**
 
 ---
 
@@ -76,3 +76,31 @@ Opcja 1 jako jedyna spełnia jednocześnie bezstanowe API i osobne wdrożenia fr
 - Rejestracja aplikacji w Google Cloud Console: klient OAuth i adresy przekierowań dla środowiska lokalnego i produkcji. Sekrety tylko w zmiennych środowiskowych, nigdy w repozytorium.
 - Role globalne (użytkownik, administrator) plus członkostwo w organizacji z rolą organizatora, sprawdzane klasami uprawnień DRF.
 - Do ustalenia: łączenie konta e-mailowego z kontem Google o tym samym, zweryfikowanym adresie.
+- Wersje dj-rest-auth i django-allauth przypięte w `uv.lock`; aktualizacja allauth tylko razem z testami logowania, bo dj-rest-auth korzysta z jego wewnętrznych ustawień (sekcja 6).
+
+---
+
+## 6. Próba bibliotek (2026-12-19)
+
+Oba sposoby podłączyliśmy na próbę do backendu z `main` (Django 5.2, model użytkownika logowanego e-mailem) i przeszliśmy tę samą ścieżkę w teście: rejestracja, link aktywacyjny z e-maila, logowanie, wywołanie naszego API z tokenem, odświeżenie tokenu, reset hasła, wylogowanie, słabe hasło, logowanie przez Google w konfiguracji i dokumentacja API.
+
+| | allauth w trybie headless (65.23) | dj-rest-auth 7.2 z simplejwt 5.5 |
+|---|---|---|
+| Rejestracja, aktywacja, logowanie, reset hasła | działa bez własnego kodu | działa po dopisaniu ok. 20 linii (niżej) |
+| Link w e-mailu prowadzi do frontendu | ustawienie `HEADLESS_FRONTEND_URLS` | własny adapter allauth (5 linii) |
+| Gdzie trafiają tokeny | w treści odpowiedzi; frontend musi je sam przechowywać | w ciasteczkach HttpOnly, `SameSite=Lax`, jak zakłada ta decyzja |
+| Rotacja refresh tokenu, stary odrzucony | tak | tak, z czarną listą simplejwt |
+| Wylogowanie | unieważnia refresh token; access token działa do wygaśnięcia | usuwa oba ciasteczka |
+| Nasze API (DRF) z tokenem | tak (`JWTTokenAuthentication`) | tak (`JWTCookieAuthentication`, ciasteczko albo nagłówek) |
+| Endpointy w naszej dokumentacji `/docs` | nie: osobna specyfikacja pod `/_allauth/openapi.json` | tak, razem z resztą API, bez ostrzeżeń drf-spectacular |
+| Logowanie przez Google | wbudowane | widok `SocialLoginView` z allauth (8 linii) |
+| Komunikaty po polsku | tak | tak |
+| Utrzymanie | 27 wydań w 2026, ostatnie 17.12 | 4 wydania w 2026, ostatnie w marcu; ostrzeżenia o przestarzałych ustawieniach allauth |
+
+Własny kod potrzebny przy dj-rest-auth:
+- formularz rejestracji bez pola `username`, bo dj-rest-auth uznaje je za wymagane, gdy nie ma go w `ACCOUNT_SIGNUP_FIELDS` (błąd biblioteki);
+- adapter allauth, który kieruje link aktywacyjny do frontendu;
+- nazwana ścieżka `password_reset_confirm`, która przekierowuje link z e-maila resetu hasła do frontendu;
+- widok logowania przez Google.
+
+**Wybór: dj-rest-auth z simplejwt.** Spełnia tę decyzję bez zmian: refresh token w ciasteczku HttpOnly, czarna lista zużytych tokenów po rotacji, a endpointy logowania są w tej samej specyfikacji OpenAPI co reszta API, której wymagają PPSI2 i WDZPD. Allauth w trybie headless jest lepiej utrzymany i nie wymaga własnego kodu, ale oddaje tokeny w treści odpowiedzi, więc przechowanie ich bezpiecznie po stronie frontendu wymagałoby więcej pracy niż obejścia w dj-rest-auth. Ryzyko słabszego utrzymania ograniczamy przypięciem wersji. Konta, adresy e-mail i konta Google zapisuje w obu przypadkach allauth, więc ewentualna zmiana na tryb headless nie wymaga migracji danych.
