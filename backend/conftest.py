@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
+from django.core.cache import cache
 from django.utils import timezone
 
 from dictionaries.models import Category
@@ -13,6 +14,12 @@ from organizations.models import Organization
 
 WROCLAW = Point(17.038, 51.108, srid=4326)
 LEGNICA = Point(16.161, 51.207, srid=4326)
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    # Limity zapytań do logowania liczą się w cache; każdy test zaczyna od zera.
+    cache.clear()
 
 
 @pytest.fixture

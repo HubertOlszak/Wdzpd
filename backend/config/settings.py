@@ -1,5 +1,6 @@
 """Ustawienia Django. Wszystko, co zależy od środowiska, pochodzi ze zmiennych z `.env.example`."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -22,7 +23,14 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.gis",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
+    "allauth",
+    "allauth.account",
+    # Wymaga go rejestracja w dj-rest-auth; logowanie przez Google dochodzi w issue #15.
+    "allauth.socialaccount",
+    "dj_rest_auth",
+    "dj_rest_auth.registration",
     "core",
     "accounts",
     "dictionaries",
@@ -39,6 +47,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -73,6 +82,10 @@ DATABASES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
 
 # Pierwszy hasher służy do zapisu nowych haseł.
 PASSWORD_HASHERS = [
@@ -99,20 +112,68 @@ STATIC_URL = "static/"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Lokalnie Mailpit z Docker Compose. Logowanie i TLS dochodzą z dostawcą SMTP (issue #10).
+# Lokalnie Mailpit z Docker Compose; na serwerze SMTP dostawcy z loginem i TLS (issue #10).
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Wdzpd <no-reply@localhost>")
 
+# Strona frontendu, do której prowadzą linki z e-maili (aktywacja konta, nowe hasło).
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:8080").rstrip("/")
+
 REST_FRAMEWORK = {
-    # Sesja wystarcza do panelu admina i Swagger UI. JWT dochodzi razem z rejestracją (issue #13).
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    # JWT z ciasteczka albo z nagłówka Authorization (ADR-005). Sesja zostaje dla zalogowanych
+    # w panelu admina, żeby mogli od razu używać Swagger UI.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "dj_rest_auth.jwt_auth.JWTCookieAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
     # Domyślnie zamknięte: widok publiczny musi to jawnie zadeklarować.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Limit tylko dla widoków logowania i rejestracji (throttle_scope w dj-rest-auth),
+    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami.
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"dj_rest_auth": "30/min"},
+}
+
+# Konta w django-allauth, wystawione w API przez dj-rest-auth (ADR-005, sekcja 6).
+ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter"
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Wdzpd] "
+
+REST_AUTH = {
+    "USE_JWT": True,
+    "SESSION_LOGIN": False,
+    "TOKEN_MODEL": None,
+    "JWT_AUTH_COOKIE": "access",
+    "JWT_AUTH_REFRESH_COOKIE": "refresh",
+    # Refresh token trafia tylko do endpointów logowania (odświeżenie, wylogowanie).
+    "JWT_AUTH_REFRESH_COOKIE_PATH": "/api/v1/auth/",
+    "JWT_AUTH_HTTPONLY": True,
+    # Lax nie wysyła ciasteczek przy żądaniach POST z obcych stron, co chroni przed CSRF.
+    "JWT_AUTH_SAMESITE": "Lax",
+    "JWT_AUTH_SECURE": not DEBUG,
+    "JWT_AUTH_RETURN_EXPIRATION": True,
+    "OLD_PASSWORD_FIELD_ENABLED": True,
+    "REGISTER_SERIALIZER": "accounts.serializers.RegisterSerializer",
+    "PASSWORD_RESET_SERIALIZER": "accounts.serializers.PasswordResetSerializer",
+    "USER_DETAILS_SERIALIZER": "accounts.serializers.UserSerializer",
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -120,4 +181,6 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "REST API systemu do zarządzania wolontariatem i akcjami społecznymi.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # Bez jawnych tagów grupą w Swagger UI jest część adresu po /api/v1 (np. auth), a nie „api”.
+    "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
 }

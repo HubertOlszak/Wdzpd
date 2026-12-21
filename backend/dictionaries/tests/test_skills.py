@@ -29,8 +29,7 @@ def test_guest_reads_sorted_list(api):
 def test_guest_cannot_create(api):
     response = api.post(URL, {"name": "Gotowanie"})
 
-    # 403 przy sesji; po dojściu JWT (issue #13) będzie to 401.
-    assert response.status_code in (401, 403)
+    assert response.status_code == 401
     assert not Skill.objects.exists()
 
 
