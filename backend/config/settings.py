@@ -27,8 +27,8 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "allauth",
     "allauth.account",
-    # Wymaga go rejestracja w dj-rest-auth; logowanie przez Google dochodzi w issue #15.
     "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     "dj_rest_auth",
     "dj_rest_auth.registration",
     "core",
@@ -149,6 +149,25 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Wdzpd] "
+
+# Logowanie przez Google (issue #15). Klient OAuth zakłada się w Google Cloud Console;
+# identyfikator i sekret tylko w zmiennych środowiskowych.
+SOCIALACCOUNT_ADAPTER = "accounts.adapters.SocialAccountAdapter"
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": env("GOOGLE_CLIENT_ID", default=""),
+            "secret": env("GOOGLE_CLIENT_SECRET", default=""),
+        },
+        "SCOPE": ["openid", "email", "profile"],
+        # Google potwierdza adresy e-mail, więc logowanie kontem Google z adresem istniejącego
+        # konta loguje do tego konta. Gdy jego adres nie był potwierdzony, adapter kasuje hasło
+        # (accounts/adapters.py), żeby ktoś, kto założył konto na cudzy adres, stracił dostęp.
+        "EMAIL_AUTHENTICATION": True,
+    }
+}
+# Po takim logowaniu konto Google zostaje połączone z kontem e-mailowym na stałe.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 REST_AUTH = {
     "USE_JWT": True,

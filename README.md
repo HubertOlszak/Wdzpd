@@ -112,6 +112,22 @@ Dla frontendu:
 - gdy API odpowie 401, wywołujemy `POST /api/v1/auth/token/refresh/` bez treści i powtarzamy zapytanie. Jeśli odświeżenie też da 401, trzeba zalogować się ponownie;
 - frontend potrzebuje stron `/aktywacja/:klucz` i `/nowe-haslo/:uid/:token`, bo do nich prowadzą linki z e-maili. Adres frontendu w linkach ustawia `FRONTEND_URL` w `.env`; przy `npm run dev` wpisz `http://localhost:5173` i uruchom ponownie `docker compose up -d`.
 
+#### Logowanie przez Google
+
+Logowanie i rejestracja kontem Google dają te same ciasteczka co logowanie e-mailem:
+
+1. Frontend pobiera `GET /api/v1/auth/google/`, zapamiętuje `state` (np. w `sessionStorage`) i przekierowuje przeglądarkę na `authorization_url`.
+2. Po zalogowaniu Google wraca na `FRONTEND_URL/logowanie/google?code=…&state=…`. Frontend sprawdza, czy `state` się zgadza, i wysyła `code` do `POST /api/v1/auth/google/`.
+
+Zasady kont:
+- przy pierwszym logowaniu powstaje nowe konto z imieniem, nazwiskiem i adresem z Google, bez hasła i bez e-maila aktywacyjnego. Przy przycisku Google trzeba napisać, że kontynuacja oznacza akceptację regulaminu, bo backend zapisuje ją przy zakładaniu konta;
+- jeśli konto e-mailowe z tym samym adresem już istnieje, logowanie przez Google loguje do niego i trwale je łączy. Gdy adres tego konta nie był potwierdzony, hasło zostaje skasowane, bo mógł je ustawić ktoś, kto założył konto na cudzy adres;
+- konta Google bez adresu potwierdzonego przez Google nie są przyjmowane, a zablokowane konta nie logują się wcale.
+
+Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://console.cloud.google.com/apis/credentials): typ „Aplikacja internetowa”, autoryzowane identyfikatory URI przekierowania `http://localhost:8080/logowanie/google` i `http://localhost:5173/logowanie/google` (produkcyjny dochodzi przy wdrożeniu). Dopóki aplikacja Google jest w trybie testowym, logować się mogą tylko konta dopisane jako użytkownicy testowi na ekranie zgody. Identyfikator i sekret klienta wpisujemy do `.env` jako `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`; sekretu nie commitujemy. Klient projektu już istnieje i ma go Maciej (devops): klucze do testów lokalnych przekazuje prywatnie, nie w repo ani w issue.
+
+Bez frontendu da się to sprawdzić w przeglądarce: otwórz `authorization_url`, zaloguj się w Google, skopiuj `code` z adresu, na który wróciła przeglądarka (z `%2F` zamienionym na `/`), i wyślij go w Swagger UI do `POST /api/v1/auth/google/`. Kod działa raz i tylko kilka minut.
+
 ## Zespół
 
 | Osoba | GitHub |

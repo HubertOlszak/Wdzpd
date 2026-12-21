@@ -1,0 +1,81 @@
+import secrets
+from urllib.parse import urlencode
+
+from allauth.account.models import EmailAddress
+from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
+from allauth.socialaccount.providers.oauth2.client import OAuth2Client
+from dj_rest_auth.registration.serializers import SocialLoginSerializer
+from dj_rest_auth.registration.views import SocialLoginView
+from django.conf import settings
+from django.contrib.auth import logout
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
+from rest_framework.response import Response
+
+
+class GoogleLoginSerializer(SocialLoginSerializer):
+    # Tylko kod autoryzacyjny, który backend sam wymienia w Google (ADR-005). Gotowego
+    # access tokenu od klienta nie przyjmujemy, bo Google nie mówi, dla jakiej aplikacji
+    # go wydał, więc token z innej aplikacji pozwoliłby zalogować się na cudze konto.
+    access_token = None
+    id_token = None
+    code = serializers.CharField(
+        help_text="Kod autoryzacyjny z adresu, na który Google przekierował po zalogowaniu."
+    )
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        user = attrs["user"]
+        if not user.is_active:
+            raise serializers.ValidationError("Konto jest zablokowane.")
+        if not EmailAddress.objects.filter(user=user, email=user.email, verified=True).exists():
+            raise serializers.ValidationError("Adres e-mail tego konta nie jest potwierdzony.")
+        return attrs
+
+
+class GoogleLoginView(SocialLoginView):
+    """Logowanie i rejestracja kontem Google, z tymi samymi ciasteczkami JWT co logowanie e-mailem.
+
+    GET daje adres strony logowania Google. Google wraca na `FRONTEND_URL/logowanie/google`
+    z kodem w adresie, a frontend wysyła ten kod tutaj metodą POST.
+    """
+
+    serializer_class = GoogleLoginSerializer
+    adapter_class = GoogleOAuth2Adapter
+    client_class = OAuth2Client
+
+    @property
+    def callback_url(self):
+        # Ten sam adres musi być w przekierowaniu do Google i przy wymianie kodu.
+        return f"{settings.FRONTEND_URL}/logowanie/google"
+
+    @extend_schema(
+        summary="Adres strony logowania Google",
+        description=(
+            "Frontend zapamiętuje `state`, przekierowuje przeglądarkę na `authorization_url` "
+            "i po powrocie sprawdza, czy `state` w adresie się zgadza (ochrona przed CSRF)."
+        ),
+        responses=inline_serializer(
+            "GoogleAuthorization",
+            {"authorization_url": serializers.URLField(), "state": serializers.CharField()},
+        ),
+    )
+    def get(self, request):
+        provider = self.adapter_class(request).get_provider()
+        state = secrets.token_urlsafe(24)
+        params = {
+            "client_id": provider.app.client_id,
+            "redirect_uri": self.callback_url,
+            "response_type": "code",
+            "scope": " ".join(provider.get_scope()),
+            "state": state,
+            "prompt": "select_account",
+        }
+        url = f"{self.adapter_class.authorize_url}?{urlencode(params)}"
+        return Response({"authorization_url": url, "state": state})
+
+    def login(self):
+        super().login()
+        # allauth przy logowaniu przez Google zakłada też sesję Django. API działa na JWT,
+        # a sesja przetrwałaby wylogowanie, więc ją kończymy.
+        logout(self.request._request)
