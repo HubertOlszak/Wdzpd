@@ -4,13 +4,12 @@ Każda blokuje wiersz organizacji do końca transakcji, więc równoczesna decyz
 profilu nie nadpisze jej starymi danymi. Po zapisie wychodzi zdarzenie `organization_decided`.
 """
 
-from functools import partial
-
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from core.exceptions import Conflict
+from core.signals import send_after_commit
 
 from .models import Organization
 from .signals import Decision, organization_decided
@@ -24,14 +23,8 @@ def _save(organization, decision):
     organization.save(
         update_fields=["status", "rejection_reason", "decided_at", "blocked_at"],
     )
-    # Odbiorcy działają po zatwierdzeniu transakcji, a ich błąd nie psuje decyzji (trafia do logów).
-    transaction.on_commit(
-        partial(
-            organization_decided.send_robust,
-            sender=Organization,
-            organization=organization,
-            decision=decision,
-        )
+    send_after_commit(
+        organization_decided, sender=Organization, organization=organization, decision=decision
     )
     return organization
 

@@ -2,15 +2,14 @@ import threading
 from io import BytesIO
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.utils import timezone
 from PIL import Image
-from rest_framework.test import APIClient
 
+from conftest import client_for
 from organizations import services
-from organizations.models import Membership, Organization
+from organizations.models import Organization
 from organizations.signals import organization_decided
 from organizations.validators import LOGO_MAX_MB
 
@@ -27,13 +26,6 @@ APPLICATION = {
 Status = Organization.Status
 
 
-def client_for(user=None):
-    client = APIClient()
-    if user:
-        client.force_authenticate(user)
-    return client
-
-
 def names(response):
     assert response.status_code == 200
     return [item["name"] for item in response.json()["results"]]
@@ -43,13 +35,6 @@ def png(size=(1, 1)):
     buffer = BytesIO()
     Image.new("RGB", size).save(buffer, "PNG")
     return buffer.getvalue()
-
-
-@pytest.fixture
-def organizer(organization):
-    user = get_user_model().objects.create_user("organizator@example.com")
-    Membership.objects.create(organization=organization, user=user)
-    return user
 
 
 @pytest.fixture

@@ -7,13 +7,22 @@ from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.core.cache import cache
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from dictionaries.models import Category
 from events.models import Event
-from organizations.models import Organization
+from organizations.models import Membership, Organization
 
 WROCLAW = Point(17.038, 51.108, srid=4326)
 LEGNICA = Point(16.161, 51.207, srid=4326)
+
+
+def client_for(user=None):
+    """Klient API zalogowany jako `user`; bez argumentu to gość."""
+    client = APIClient()
+    if user:
+        client.force_authenticate(user)
+    return client
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +51,13 @@ def organization(db):
         city="Legnica",
         status=Organization.Status.APPROVED,
     )
+
+
+@pytest.fixture
+def organizer(organization):
+    user = get_user_model().objects.create_user("organizator@example.com")
+    Membership.objects.create(organization=organization, user=user)
+    return user
 
 
 @pytest.fixture
