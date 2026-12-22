@@ -10,3 +10,5 @@ class EventAdmin(admin.GISModelAdmin):
     search_fields = ["title", "city", "organization__name"]
     autocomplete_fields = ["organization"]
     filter_horizontal = ["required_skills"]
+    # Status tylko przez API (/docs), żeby każda zmiana wysłała zdarzenie dla powiadomień i logów.
+    readonly_fields = ["status"]

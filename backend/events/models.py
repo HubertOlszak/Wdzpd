@@ -1,9 +1,37 @@
 from django.contrib.gis.db import models
 from django.db.models import F, Q
+from django.utils import timezone
+
+from organizations.models import Membership, Organization
+
+
+class EventQuerySet(models.QuerySet):
+    def public(self):
+        """Akcje widoczne dla wszystkich: poza szkicami i akcjami ukrytych organizacji.
+
+        Blokada organizacji ukrywa jej akcje, a odblokowanie je przywraca.
+        """
+        return self.exclude(status=Event.Status.DRAFT).filter(
+            organization__in=Organization.objects.public()
+        )
+
+    def current(self):
+        """Opublikowane akcje, które się jeszcze nie skończyły."""
+        return self.public().filter(status=Event.Status.PUBLISHED, ends_at__gt=timezone.now())
+
+    def visible_to(self, user):
+        """Publiczne i akcje własnych organizacji; administrator widzi wszystkie."""
+        if user.is_staff:
+            return self.all()
+        own = Membership.objects.filter(user=user.pk).values("organization")
+        return self.public() | self.filter(organization__in=own)
 
 
 class Event(models.Model):
-    """Akcja wolontariacka organizacji, z terminem, miejscem i limitem uczestników."""
+    """Akcja wolontariacka organizacji, z terminem, miejscem i limitem uczestników.
+
+    Status zmieniają tylko funkcje z `services.py`, bo pilnują przejść i wysyłają zdarzenie.
+    """
 
     class Status(models.TextChoices):
         DRAFT = "draft", "szkic"
@@ -42,8 +70,11 @@ class Event(models.Model):
     created_at = models.DateTimeField("utworzona", auto_now_add=True)
     updated_at = models.DateTimeField("zmieniona", auto_now=True)
 
+    objects = EventQuerySet.as_manager()
+
     class Meta:
-        ordering = ["starts_at"]
+        # Id ustala kolejność akcji z tym samym początkiem, żeby nie skakały między stronami listy.
+        ordering = ["starts_at", "id"]
         verbose_name = "akcja"
         verbose_name_plural = "akcje"
         indexes = [models.Index(fields=["status", "starts_at"], name="event_status_start_idx")]

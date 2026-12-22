@@ -147,6 +147,31 @@ Endpointy są pod `/api/v1/organizations/`, w Swagger UI w grupie „organizacje
 
 Moduł, który ma reagować na decyzję (powiadomienia, logi), podłącza się do sygnału `organization_decided` z `backend/organizations/signals.py`. Dostaje `organization` i `decision` już po zapisaniu decyzji w bazie, a jego błąd jej nie cofa.
 
+### Akcje
+
+Endpointy są pod `/api/v1/events/`, w Swagger UI w grupie „akcje”.
+
+| Kto | Co może |
+|---|---|
+| wszyscy, także goście | lista opublikowanych akcji, które się jeszcze nie skończyły, i szczegóły każdej akcji poza szkicami |
+| organizator | akcje swoich organizacji w każdym statusie (`GET …/mine/`, filtry `status` i `organization`), nowa akcja (`POST`), zmiana (`PATCH`), publikacja (`publish`), anulowanie (`cancel`), usunięcie szkicu (`DELETE`) |
+
+Nowa akcja jest szkicem (`draft`). Dozwolone przejścia:
+
+| Z | Do | Kiedy |
+|---|---|---|
+| `draft` | `published` | organizacja jest zatwierdzona i niezablokowana, a termin jest w przyszłości |
+| `published` | `cancelled` | do końca akcji; anulowania nie da się cofnąć |
+| `published` | `finished` | po terminie, przez `docker compose exec backend python manage.py finish_events`; samo zacznie się dziać z Celery Beat (#14) |
+
+- Zmiana, która nie pasuje do statusu (np. edycja anulowanej akcji), daje 409. Usunąć można tylko szkic.
+- W żądaniach podajemy id: `category` z `GET /api/v1/categories/`, `required_skills` z `GET /api/v1/skills/`. W odpowiedziach wracają razem z nazwami.
+- Miejsce to `address`, `city` i opcjonalny punkt `location`, np. `{"lat": 51.207, "lng": 16.161}`. Zmiana adresu bez nowego punktu usuwa stary. Dopóki nie ma geokodowania (#52), punkt bywa pusty (`null`).
+- Limit miejsc nie może spaść poniżej liczby zatwierdzonych zgłoszeń.
+- Zablokowanie organizacji ukrywa jej akcje, a odblokowanie je przywraca.
+
+Moduł, który ma reagować na zmiany akcji, podłącza się do sygnału `event_changed` z `backend/events/signals.py`. Dostaje `event`, `change` (`published`, `updated`, `cancelled`, `finished`) i `previous`. `updated` wychodzi tylko przy zmianie terminu albo miejsca opublikowanej akcji, a `previous` ma wtedy poprzednie wartości zmienionych pól. W panelu admina Django status jest tylko do odczytu, a zmiana terminu w panelu nie wysyła sygnału.
+
 ## Zespół
 
 | Osoba | GitHub |

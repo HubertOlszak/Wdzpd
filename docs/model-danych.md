@@ -183,6 +183,10 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Jedno aktywne zgłoszenie na akcję.** Baza nie pozwoli na drugie zgłoszenie oczekujące, zatwierdzone albo na liście rezerwowej. Po wycofaniu albo odrzuceniu można zapisać się ponownie.
 - **Konta z historią nie usuwamy.** Zgłoszenie blokuje usunięcie konta, więc usunięcie na żądanie oznacza anonimizację, a potwierdzenia mają kopię danych z chwili wystawienia.
 - **Akcja kończy się po rozpoczęciu i ma co najmniej jedno miejsce.** Pilnuje tego baza, nie tylko formularz.
+- **Usunąć można tylko szkic akcji.** Opublikowaną można anulować, więc zapisani zawsze widzą, co się z nią stało.
+- **Limitu miejsc nie można obniżyć** poniżej liczby zatwierdzonych zgłoszeń.
+- **Akcja kończy się sama po terminie**, bez udziału organizatora (cykliczne uruchamianie: #14).
+- **Blokada organizacji ukrywa jej akcje**, ale nie zmienia ich statusu, więc odblokowanie je przywraca.
 
 ## Gorące punkty, od których zależy logika
 
@@ -190,6 +194,7 @@ Model pozwala na każdą odpowiedź na pytania z [event stormingu](event-stormin
 
 - 1, 2 i 6: kiedy zgłoszenie trafia na listę rezerwową i czy awans od razu je zatwierdza (#18, #19);
 - 3: kolizje terminów to zapytanie po `starts_at` i `ends_at` zgłoszeń wolontariusza;
-- 4, 5, 7 i 10: terminy wycofania, usuwanie, kończenie i blokada akcji to reguły statusów;
+- 4: do kiedy można wycofać zgłoszenie (#18);
+- 5, 6, 7 i 10: usuwanie, zmniejszenie limitu, kończenie i blokada akcji: przyjęte propozycje są wyżej, w decyzjach (#17);
 - 8 i 13: wydawanie i weryfikacja potwierdzeń (#44);
 - 12: członkowie zespołu organizacji działają od razu, bo organizator to wpis w MEMBERSHIP.
