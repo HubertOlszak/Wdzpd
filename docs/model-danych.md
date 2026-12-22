@@ -178,6 +178,7 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Profil w koncie.** Umiejętności, zainteresowania i obszar są polami użytkownika, bez osobnej tabeli profilu.
 - **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
 - **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.
+- **Odrzucona organizacja może się poprawić.** Po zmianie profilu przez organizatora wraca do statusu `pending`, bez zakładania nowej.
 - **Lista rezerwowa to zgłoszenia ze statusem `waitlisted`**, w kolejności `created_at`. Osobna tabela kolejki nie jest potrzebna.
 - **Jedno aktywne zgłoszenie na akcję.** Baza nie pozwoli na drugie zgłoszenie oczekujące, zatwierdzone albo na liście rezerwowej. Po wycofaniu albo odrzuceniu można zapisać się ponownie.
 - **Konta z historią nie usuwamy.** Zgłoszenie blokuje usunięcie konta, więc usunięcie na żądanie oznacza anonimizację, a potwierdzenia mają kopię danych z chwili wystawienia.

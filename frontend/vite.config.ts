@@ -8,7 +8,7 @@ const backend = 'http://localhost:8000'
 export default defineConfig({
   plugins: [react()],
   server: {
-    proxy: { '/api': backend, '/health': backend },
+    proxy: { '/api': backend, '/media': backend, '/health': backend },
   },
   test: {
     environment: 'jsdom',

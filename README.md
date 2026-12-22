@@ -128,6 +128,25 @@ Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://conso
 
 Bez frontendu da się to sprawdzić w przeglądarce: otwórz `authorization_url`, zaloguj się w Google, skopiuj `code` z adresu, na który wróciła przeglądarka (z `%2F` zamienionym na `/`), i wyślij go w Swagger UI do `POST /api/v1/auth/google/`. Kod działa raz i tylko kilka minut.
 
+### Organizacje
+
+Endpointy są pod `/api/v1/organizations/`, w Swagger UI w grupie „organizacje”.
+
+| Kto | Co może |
+|---|---|
+| wszyscy, także goście | lista i profile organizacji zatwierdzonych i niezablokowanych |
+| zalogowany użytkownik | zgłosić organizację (`POST`); zostaje jej organizatorem, a organizacja ma status `pending` |
+| organizator | swoje organizacje w każdym stanie (`GET …/mine/`) i zmiana profilu (`PATCH`), dopóki organizacja nie jest zablokowana |
+| administrator | wszystkie organizacje z filtrami `status` i `blocked` oraz decyzje: `approve`, `reject` (z polem `reason`), `block`, `unblock` |
+
+- Kolejka do weryfikacji to `GET /api/v1/organizations/?status=pending&ordering=created_at`.
+- Odrzucona organizacja wraca do kolejki, gdy organizator zapisze poprawiony profil. Uzasadnienie widzi do następnej decyzji w `rejection_reason`.
+- Decyzja, która nie pasuje do stanu (np. zatwierdzenie zatwierdzonej), daje 409.
+- Logo wysyłamy jako `multipart/form-data`: PNG, JPG albo WebP do 2 MB; `"logo": null` je usuwa.
+- W panelu admina Django status i blokada są tylko do odczytu. Decyzje podejmujemy przez API, bo każda wysyła zdarzenie.
+
+Moduł, który ma reagować na decyzję (powiadomienia, logi), podłącza się do sygnału `organization_decided` z `backend/organizations/signals.py`. Dostaje `organization` i `decision` już po zapisaniu decyzji w bazie, a jego błąd jej nie cofa.
+
 ## Zespół
 
 | Osoba | GitHub |

@@ -202,4 +202,6 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     # Bez jawnych tagów grupą w Swagger UI jest część adresu po /api/v1 (np. auth), a nie „api”.
     "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
+    # Osobne opisy zapytań i odpowiedzi: logo wysyła się jako plik, a wraca jako adres.
+    "COMPONENT_SPLIT_REQUEST": True,
 }
