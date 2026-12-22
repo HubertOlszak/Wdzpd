@@ -1,9 +1,29 @@
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
+
+from .validators import validate_krs, validate_logo_size, validate_nip
+
+
+class OrganizationQuerySet(models.QuerySet):
+    def public(self):
+        """Organizacje widoczne dla wszystkich: zatwierdzone i niezablokowane."""
+        return self.filter(status=Organization.Status.APPROVED, blocked_at=None)
+
+    def visible_to(self, user):
+        """Publiczne i własne; administrator widzi wszystkie."""
+        if user.is_staff:
+            return self.all()
+        # Podzapytanie zamiast złączenia: bez duplikatów i z możliwością select_for_update.
+        own = Membership.objects.filter(user=user.pk).values("organization")
+        return self.public() | self.filter(pk__in=own)
 
 
 class Organization(models.Model):
-    """Organizacja. Akcje publikuje tylko zatwierdzona i niezablokowana."""
+    """Organizacja. Akcje publikuje tylko zatwierdzona i niezablokowana.
+
+    Status i blokadę zmieniają tylko funkcje z `services.py`, bo wysyłają zdarzenie o decyzji.
+    """
 
     class Status(models.TextChoices):
         PENDING = "pending", "oczekująca"
@@ -12,14 +32,19 @@ class Organization(models.Model):
 
     name = models.CharField("nazwa", max_length=200)
     description = models.TextField("opis")
-    logo = models.ImageField("logo", upload_to="organizations/logos/", blank=True)
+    logo = models.ImageField(
+        "logo",
+        upload_to="organizations/logos/",
+        blank=True,
+        validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp"]), validate_logo_size],
+    )
     email = models.EmailField("e-mail kontaktowy")
     phone = models.CharField("telefon", max_length=30, blank=True)
     website = models.URLField("strona WWW", blank=True)
     address = models.CharField("adres", max_length=255)
     city = models.CharField("miejscowość", max_length=100)
-    nip = models.CharField("NIP", max_length=10, blank=True)
-    krs = models.CharField("KRS", max_length=10, blank=True)
+    nip = models.CharField("NIP", max_length=10, blank=True, validators=[validate_nip])
+    krs = models.CharField("KRS", max_length=10, blank=True, validators=[validate_krs])
 
     status = models.CharField(
         "status", max_length=20, choices=Status.choices, default=Status.PENDING
@@ -36,6 +61,8 @@ class Organization(models.Model):
         verbose_name="organizatorzy",
         related_name="organizations",
     )
+
+    objects = OrganizationQuerySet.as_manager()
 
     class Meta:
         ordering = ["name"]
