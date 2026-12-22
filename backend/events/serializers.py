@@ -21,6 +21,12 @@ class EventSerializer(serializers.ModelSerializer):
     category = CategorySerializer()
     required_skills = SkillSerializer(many=True)
     location = PointSerializer(allow_null=True)
+    free_places = serializers.IntegerField(
+        help_text="Limit pomniejszony o zatwierdzone zgłoszenia."
+    )
+    waitlist_count = serializers.IntegerField(
+        help_text="Osoby na liście rezerwowej. Jeśli ktoś czeka, nowe zgłoszenie idzie za nim."
+    )
 
     class Meta:
         model = Event
@@ -37,6 +43,8 @@ class EventSerializer(serializers.ModelSerializer):
             "starts_at",
             "ends_at",
             "capacity",
+            "free_places",
+            "waitlist_count",
             "status",
             "created_at",
             "updated_at",
@@ -83,6 +91,8 @@ class EventUpdateSerializer(serializers.ModelSerializer):
         return attrs
 
     def to_representation(self, event):
+        # Odczyt od nowa, bo liczby zgłoszeń liczy baza, a wyższy limit zmienia listę rezerwową.
+        event = Event.objects.for_display().get(pk=event.pk)
         return EventSerializer(event, context=self.context).data
 
 

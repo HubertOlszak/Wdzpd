@@ -68,9 +68,7 @@ class EventViewSet(
 
     def get_queryset(self):
         user = self.request.user
-        events = Event.objects.select_related("organization", "category").prefetch_related(
-            "required_skills"
-        )
+        events = Event.objects.for_display()
         if self.action == "list":
             return events.current()
         if self.action == "mine":

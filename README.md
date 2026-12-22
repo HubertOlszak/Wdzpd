@@ -167,10 +167,31 @@ Nowa akcja jest szkicem (`draft`). Dozwolone przejścia:
 - Zmiana, która nie pasuje do statusu (np. edycja anulowanej akcji), daje 409. Usunąć można tylko szkic.
 - W żądaniach podajemy id: `category` z `GET /api/v1/categories/`, `required_skills` z `GET /api/v1/skills/`. W odpowiedziach wracają razem z nazwami.
 - Miejsce to `address`, `city` i opcjonalny punkt `location`, np. `{"lat": 51.207, "lng": 16.161}`. Zmiana adresu bez nowego punktu usuwa stary. Dopóki nie ma geokodowania (#52), punkt bywa pusty (`null`).
-- Limit miejsc nie może spaść poniżej liczby zatwierdzonych zgłoszeń.
+- Limit miejsc nie może spaść poniżej liczby zatwierdzonych zgłoszeń. Podniesienie go awansuje osoby z listy rezerwowej.
+- `free_places` to limit bez zatwierdzonych zgłoszeń, a `waitlist_count` to liczba osób na liście rezerwowej. Gdy ktoś na niej czeka, nowy zapis trafi za nim, nawet jeśli są wolne miejsca.
 - Zablokowanie organizacji ukrywa jej akcje, a odblokowanie je przywraca.
 
-Moduł, który ma reagować na zmiany akcji, podłącza się do sygnału `event_changed` z `backend/events/signals.py`. Dostaje `event`, `change` (`published`, `updated`, `cancelled`, `finished`) i `previous`. `updated` wychodzi tylko przy zmianie terminu albo miejsca opublikowanej akcji, a `previous` ma wtedy poprzednie wartości zmienionych pól. W panelu admina Django status jest tylko do odczytu, a zmiana terminu w panelu nie wysyła sygnału.
+Moduł, który ma reagować na zmiany akcji, podłącza się do sygnału `event_changed` z `backend/events/signals.py`. Dostaje `event`, `change` (`published`, `updated`, `cancelled`, `finished`) i `previous`. `updated` wychodzi tylko przy zmianie terminu albo miejsca opublikowanej akcji, a `previous` ma wtedy poprzednie wartości zmienionych pól. W panelu admina Django status jest tylko do odczytu, a zmiana terminu albo limitu w panelu nie wysyła sygnału i nie awansuje nikogo z listy rezerwowej.
+
+### Zapisy
+
+Endpointy są pod `/api/v1/signups/`, w Swagger UI w grupie „zapisy”. Wymagają zalogowania i pokazują tylko własne zgłoszenia.
+
+| Co | Jak |
+|---|---|
+| zapis na akcję | `POST /api/v1/signups/` z `{"event": 5}` |
+| wycofanie zgłoszenia | `POST …/{id}/withdraw/` |
+| moje zgłoszenia, od najnowszego | `GET /api/v1/signups/`, filtry `event` i `status` |
+
+Nowe zgłoszenie ma status `pending` (czeka na decyzję organizatora) albo `waitlisted` (lista rezerwowa, z miejscem w kolejce w `waitlist_position`).
+
+- Limit liczy się względem zgłoszeń zatwierdzonych, więc oczekujących może być więcej niż miejsc. Decyzje organizatora dojdą w #19.
+- Na listę rezerwową trafia zgłoszenie, gdy zatwierdzonych jest komplet albo ktoś już na niej czeka. Nowa osoba nie wyprzedza więc kolejki, nawet gdy miejsce właśnie się zwolniło.
+- Gdy zwolni się miejsce, pierwsza osoba z listy przechodzi do `pending` i czeka na decyzję organizatora.
+- Zapisać się i wycofać można do rozpoczęcia akcji, potem jest 409. Po wycofaniu można zapisać się ponownie, na koniec kolejki.
+- Drugi zapis na tę samą akcję daje 409. Przy kolizji z inną akcją odpowiedź 409 ma też listę `collisions`; po potwierdzeniu przez użytkownika wysyłamy zapis jeszcze raz z `"accept_collisions": true`.
+
+Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `withdrawn`). Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a po zwolnieniu miejsca woła `promote_waitlisted` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
 
 ## Zespół
 

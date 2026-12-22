@@ -180,6 +180,11 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.
 - **Odrzucona organizacja może się poprawić.** Po zmianie profilu przez organizatora wraca do statusu `pending`, bez zakładania nowej.
 - **Lista rezerwowa to zgłoszenia ze statusem `waitlisted`**, w kolejności `created_at`. Osobna tabela kolejki nie jest potrzebna.
+- **Nowe zgłoszenie nie wyprzedza listy rezerwowej.** Trafia na jej koniec, gdy zatwierdzonych jest komplet albo ktoś już na niej czeka.
+- **Awans z listy rezerwowej nie zatwierdza.** Awansowany przechodzi do `pending` i czeka na decyzję organizatora, tak jak w [scenariuszu z person](persony.md#założenie-wspólnego-scenariusza).
+- **Zapisać się i wycofać można do rozpoczęcia akcji.** Późne wycofanie jest lepsze niż nieobecność bez słowa, a miejsce dostaje następna osoba.
+- **Kolizja terminów wymaga zgody, ale nie blokuje.** Zapis na akcję w czasie innej przechodzi dopiero po potwierdzeniu przez wolontariusza.
+- **Anulowanie akcji nie zmienia statusów zgłoszeń.** Zapisy, wycofania i awanse są wtedy zamknięte, a po zgłoszeniach widać, kogo powiadomić.
 - **Jedno aktywne zgłoszenie na akcję.** Baza nie pozwoli na drugie zgłoszenie oczekujące, zatwierdzone albo na liście rezerwowej. Po wycofaniu albo odrzuceniu można zapisać się ponownie.
 - **Konta z historią nie usuwamy.** Zgłoszenie blokuje usunięcie konta, więc usunięcie na żądanie oznacza anonimizację, a potwierdzenia mają kopię danych z chwili wystawienia.
 - **Akcja kończy się po rozpoczęciu i ma co najmniej jedno miejsce.** Pilnuje tego baza, nie tylko formularz.
@@ -192,9 +197,8 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 
 Model pozwala na każdą odpowiedź na pytania z [event stormingu](event-storming.md#gorące-punkty); rozstrzygnięcia zmieniają tylko logikę modułów:
 
-- 1, 2 i 6: kiedy zgłoszenie trafia na listę rezerwową i czy awans od razu je zatwierdza (#18, #19);
-- 3: kolizje terminów to zapytanie po `starts_at` i `ends_at` zgłoszeń wolontariusza;
-- 4: do kiedy można wycofać zgłoszenie (#18);
+- 1: co z oczekującymi, gdy organizator zatwierdzi komplet (#19); propozycja: trafiają na listę rezerwową w kolejności zapisu;
+- 2, 3 i 4: awans, kolizje terminów i wycofanie: przyjęte propozycje są wyżej, w decyzjach (#18);
 - 5, 6, 7 i 10: usuwanie, zmniejszenie limitu, kończenie i blokada akcji: przyjęte propozycje są wyżej, w decyzjach (#17);
 - 8 i 13: wydawanie i weryfikacja potwierdzeń (#44);
 - 12: członkowie zespołu organizacji działają od razu, bo organizator to wpis w MEMBERSHIP.

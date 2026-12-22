@@ -1,8 +1,18 @@
 from django.contrib.gis.db import models
-from django.db.models import F, Q
+from django.db.models import Count, F, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from organizations.models import Membership, Organization
+from signups.models import Signup, SignupStatus
+
+
+def _signup_count(status):
+    # Podzapytanie zamiast złączenia z GROUP BY, które wyklucza select_for_update.
+    signups = Signup.objects.filter(event=OuterRef("pk"), status=status).order_by()
+    return Coalesce(
+        Subquery(signups.values("event").annotate(number=Count("pk")).values("number")), 0
+    )
 
 
 class EventQuerySet(models.QuerySet):
@@ -25,6 +35,17 @@ class EventQuerySet(models.QuerySet):
             return self.all()
         own = Membership.objects.filter(user=user.pk).values("organization")
         return self.public() | self.filter(organization__in=own)
+
+    def for_display(self):
+        """Z danymi do EventSerializer, żeby lista nie pytała bazy o każdą akcję osobno."""
+        return (
+            self.select_related("organization", "category")
+            .prefetch_related("required_skills")
+            .annotate(
+                free_places=F("capacity") - _signup_count(SignupStatus.APPROVED),
+                waitlist_count=_signup_count(SignupStatus.WAITLISTED),
+            )
+        )
 
 
 class Event(models.Model):
@@ -87,3 +108,8 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def signups_open(self):
+        """Zapisać się i wycofać można do rozpoczęcia akcji."""
+        return self.status == self.Status.PUBLISHED and self.starts_at > timezone.now()
