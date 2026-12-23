@@ -23,6 +23,14 @@ class SignupQuerySet(models.QuerySet):
         """Lista rezerwowa od pierwszego w kolejce."""
         return self.filter(status=SignupStatus.WAITLISTED).order_by("created_at", "id")
 
+    def for_organizer(self):
+        """Z danymi do EventSignupSerializer."""
+        return (
+            self.select_related("volunteer")
+            .prefetch_related("volunteer__skills")
+            .with_waitlist_position()
+        )
+
     def with_waitlist_position(self):
         """Dodaje `waitlist_position`: miejsce na liście rezerwowej od 1, a poza nią None."""
         not_later = Q(created_at__lt=OuterRef("created_at")) | Q(

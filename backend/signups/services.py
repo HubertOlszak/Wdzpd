@@ -1,17 +1,21 @@
-"""Reguły zapisów: miejsce albo lista rezerwowa, wycofanie i awans.
+"""Reguły zapisów: miejsce albo lista rezerwowa, decyzje organizatora, wycofanie i awans.
 
-    zapis -> oczekujące
+    zapis -> oczekujące -> zatwierdzone (organizator)
+                        -> na liście rezerwowej (organizator zatwierdził komplet)
           -> na liście rezerwowej -> oczekujące (awans, gdy zwolni się miejsce)
-    oczekujące, zatwierdzone albo na liście rezerwowej -> wycofane
+    oczekujące, zatwierdzone albo na liście rezerwowej -> odrzucone (organizator)
+                                                       -> wycofane (wolontariusz)
 
 Limit miejsc liczy się względem zgłoszeń zatwierdzonych (założenia, punkt 2.6), więc oczekujących
 może być więcej niż miejsc: wybiera organizator. Awansowany też czeka na jego decyzję.
 
 Zgłoszenia zmieniamy tylko z zablokowanym wierszem ich akcji (`select_for_update`). Równoczesne
-zapisy, wycofania i zmiany limitu czekają więc na siebie, a kolejność się nie miesza.
+zapisy, decyzje, wycofania i zmiany limitu czekają więc na siebie: zatwierdzonych nigdy nie jest
+więcej niż miejsc, a kolejność się nie miesza.
 """
 
 from django.db import transaction
+from django.utils import timezone
 
 from core.exceptions import Conflict
 from core.signals import send_after_commit
@@ -37,11 +41,17 @@ def _announce(signup, change):
     send_after_commit(signup_changed, sender=Signup, signup=signup, change=change)
 
 
-def _lock_open_event(event_id):
-    """Blokuje wiersz akcji do końca transakcji, o ile zapisy na nią trwają."""
+def _lock_event(event_id):
+    """Blokuje wiersz akcji do końca transakcji."""
     event = Event.objects.select_for_update().get(pk=event_id)
     if event.status == Event.Status.CANCELLED:
         raise Conflict("Akcja jest anulowana.")
+    return event
+
+
+def _lock_open_event(event_id):
+    """Jak `_lock_event`, ale tylko dopóki trwają zapisy na akcję."""
+    event = _lock_event(event_id)
     if not event.signups_open:
         raise Conflict("Akcja już się rozpoczęła. Zapisy i wycofania są możliwe tylko wcześniej.")
     return event
@@ -57,13 +67,16 @@ def sign_up(volunteer, event, accept_collisions=False):
 
     # Dopóki ktoś czeka na liście rezerwowej, nowe zgłoszenie idzie na jej koniec, nawet jeśli
     # miejsce właśnie się zwolniło. Inaczej wyprzedziłoby czekających.
-    approved = event.signups.filter(status=Status.APPROVED).count()
-    waits = approved >= event.capacity or event.signups.waitlist().exists()
+    waits = _is_full(event) or event.signups.waitlist().exists()
     signup = Signup.objects.create(
         event=event, volunteer=volunteer, status=Status.WAITLISTED if waits else Status.PENDING
     )
     _announce(signup, Change.WAITLISTED if waits else Change.SUBMITTED)
     return signup
+
+
+def _is_full(event):
+    return event.signups.filter(status=Status.APPROVED).count() >= event.capacity
 
 
 def _check_collisions(volunteer, event):
@@ -85,23 +98,64 @@ def withdraw(signup):
     signup.refresh_from_db(fields=["status"])
     if not signup.is_active:
         raise Conflict("To zgłoszenie jest już wycofane albo odrzucone.")
-    signup.status = Status.WITHDRAWN
-    signup.save(update_fields=["status"])
-    _announce(signup, Change.WITHDRAWN)
-    promote_waitlisted(event)
+    _move(signup, Status.WITHDRAWN, Change.WITHDRAWN)
+    refresh_waitlist(event)
 
 
-def promote_waitlisted(event):
-    """Awansuje pierwszych z listy rezerwowej, tylu, ile jest wolnych miejsc.
+@transaction.atomic
+def approve(signup, comment=""):
+    event = _lock_for_decision(signup)
+    if signup.status == Status.APPROVED:
+        raise Conflict("To zgłoszenie jest już zatwierdzone.")
+    # Po rozpoczęciu nikt już nie awansuje, więc wolne miejsce może dostać każdy z listy.
+    if signup.status == Status.WAITLISTED and event.signups_open:
+        raise Conflict("To zgłoszenie jest na liście rezerwowej. Awansuje, gdy zwolni się miejsce.")
+    if _is_full(event):
+        raise Conflict("Wszystkie miejsca są już zajęte.")
+    _move(signup, Status.APPROVED, Change.APPROVED, comment=comment, decided_at=timezone.now())
+    refresh_waitlist(event)
 
-    Wywołać po każdym zwolnieniu miejsca, z zablokowanym wierszem akcji. Miejsce, o które ktoś
-    już czeka na decyzję organizatora, nie jest wolne, więc liczą się tu też oczekujący.
+
+@transaction.atomic
+def reject(signup, comment=""):
+    event = _lock_for_decision(signup)
+    _move(signup, Status.REJECTED, Change.REJECTED, comment=comment, decided_at=timezone.now())
+    refresh_waitlist(event)
+
+
+def _lock_for_decision(signup):
+    """Organizator decyduje do końca akcji, bo ktoś może przyjść, zanim zdąży go zatwierdzić."""
+    event = _lock_event(signup.event_id)
+    if event.is_over:
+        raise Conflict("Akcja już się zakończyła.")
+    signup.refresh_from_db(fields=["status"])
+    if not signup.is_active:
+        raise Conflict("To zgłoszenie jest już wycofane albo odrzucone.")
+    return event
+
+
+def _move(signup, status, change, **fields):
+    fields["status"] = status
+    for name, value in fields.items():
+        setattr(signup, name, value)
+    signup.save(update_fields=fields)
+    _announce(signup, change)
+
+
+def refresh_waitlist(event):
+    """Dopasowuje listę rezerwową do wolnych miejsc.
+
+    Wywołać z zablokowanym wierszem akcji po każdej zmianie limitu albo liczby zatwierdzonych
+    i oczekujących. Po komplecie oczekujący przechodzą na listę rezerwową, w kolejności zapisu.
+    Gdy są wolne miejsca, awansują pierwsi z listy. Miejsce, o które ktoś już czeka na decyzję
+    organizatora, nie jest wolne. Po rozpoczęciu akcji lista się nie zmienia.
     """
     if not event.signups_open:
         return
+    if _is_full(event):
+        for signup in event.signups.filter(status=Status.PENDING):
+            _move(signup, Status.WAITLISTED, Change.WAITLISTED)
+        return
     taken = event.signups.filter(status__in=[Status.PENDING, Status.APPROVED]).count()
-    free = max(event.capacity - taken, 0)
-    for signup in event.signups.waitlist()[:free]:
-        signup.status = Status.PENDING
-        signup.save(update_fields=["status"])
-        _announce(signup, Change.PROMOTED)
+    for signup in event.signups.waitlist()[: max(event.capacity - taken, 0)]:
+        _move(signup, Status.PENDING, Change.PROMOTED)

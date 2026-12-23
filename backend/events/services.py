@@ -36,12 +36,9 @@ def _set_status(event, status, change):
 
 
 def _check_not_closed(event):
-    """Po terminie akcja jest zamknięta, nawet jeśli `finish_ended` jeszcze jej nie zakończyło."""
     if event.status == Event.Status.CANCELLED:
         raise Conflict("Akcja jest anulowana.")
-    if event.status == Event.Status.FINISHED or (
-        event.status == Event.Status.PUBLISHED and event.ends_at <= timezone.now()
-    ):
+    if event.is_over:
         raise Conflict("Akcja już się zakończyła.")
 
 
@@ -91,8 +88,8 @@ def update(event, data):
     event.save()
     if skills is not None:
         event.required_skills.set(skills)
-    # Wyższy limit zwalnia miejsca, a nowy termin może ponownie otworzyć zapisy.
-    signups.promote_waitlisted(event)
+    # Zmiana limitu zwalnia miejsca albo daje komplet, a nowy termin może ponownie otworzyć zapisy.
+    signups.refresh_waitlist(event)
     if previous and event.status == Event.Status.PUBLISHED:
         _announce(event, Change.UPDATED, previous)
 
