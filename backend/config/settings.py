@@ -204,4 +204,11 @@ SPECTACULAR_SETTINGS = {
     "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
     # Osobne opisy zapytań i odpowiedzi: logo wysyła się jako plik, a wraca jako adres.
     "COMPONENT_SPLIT_REQUEST": True,
+    # Pole `status` ma kilka modułów, każdy z innymi wartościami. Bez tego dostają nazwy
+    # w rodzaju Status609Enum, które zmieniają się przy każdym nowym module.
+    "ENUM_NAME_OVERRIDES": {
+        "OrganizationStatusEnum": "organizations.models.Organization.Status",
+        "EventStatusEnum": "events.models.Event.Status",
+        "SignupStatusEnum": "signups.models.Signup.Status",
+    },
 }

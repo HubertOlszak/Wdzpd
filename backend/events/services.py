@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 
 from core.exceptions import Conflict
 from core.signals import send_after_commit
+from signups import services as signups
 from signups.models import SignupStatus
 
 from .models import Event
@@ -90,6 +91,8 @@ def update(event, data):
     event.save()
     if skills is not None:
         event.required_skills.set(skills)
+    # Wyższy limit zwalnia miejsca, a nowy termin może ponownie otworzyć zapisy.
+    signups.promote_waitlisted(event)
     if previous and event.status == Event.Status.PUBLISHED:
         _announce(event, Change.UPDATED, previous)
 

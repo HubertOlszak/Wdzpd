@@ -13,6 +13,7 @@ api_v1 = [
     path("", include("dictionaries.urls")),
     path("", include("organizations.urls")),
     path("", include("events.urls")),
+    path("", include("signups.urls")),
 ]
 
 urlpatterns = [

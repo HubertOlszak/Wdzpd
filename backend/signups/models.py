@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import Case, Count, OuterRef, Q, Subquery, When
 
 
 class SignupStatus(models.TextChoices):
@@ -15,11 +15,38 @@ class SignupStatus(models.TextChoices):
 ACTIVE_STATUSES = [SignupStatus.PENDING, SignupStatus.APPROVED, SignupStatus.WAITLISTED]
 
 
+class SignupQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(status__in=ACTIVE_STATUSES)
+
+    def waitlist(self):
+        """Lista rezerwowa od pierwszego w kolejce."""
+        return self.filter(status=SignupStatus.WAITLISTED).order_by("created_at", "id")
+
+    def with_waitlist_position(self):
+        """Dodaje `waitlist_position`: miejsce na liście rezerwowej od 1, a poza nią None."""
+        not_later = Q(created_at__lt=OuterRef("created_at")) | Q(
+            created_at=OuterRef("created_at"), id__lte=OuterRef("id")
+        )
+        position = (
+            Signup.objects.filter(
+                not_later, event=OuterRef("event"), status=SignupStatus.WAITLISTED
+            )
+            .order_by()
+            .values("event")
+            .annotate(number=Count("pk"))
+            .values("number")
+        )
+        return self.annotate(
+            waitlist_position=Case(When(status=SignupStatus.WAITLISTED, then=Subquery(position)))
+        )
+
+
 class Signup(models.Model):
     """Zgłoszenie wolontariusza na akcję.
 
-    Kolejność listy rezerwowej wyznacza `created_at`. Reguły zapisu, limitu i awansu
-    są w logice zapisów (issue #18), bo zależą od rozstrzygnięć z event stormingu.
+    Kolejność listy rezerwowej wyznacza `created_at`. Status zmieniają tylko funkcje
+    z `services.py`, bo pilnują limitu miejsc, kolejności i wysyłają zdarzenie.
     """
 
     Status = SignupStatus
@@ -40,8 +67,10 @@ class Signup(models.Model):
     created_at = models.DateTimeField("złożone", auto_now_add=True)
     decided_at = models.DateTimeField("data decyzji organizatora", null=True, blank=True)
 
+    objects = SignupQuerySet.as_manager()
+
     class Meta:
-        ordering = ["created_at"]
+        ordering = ["created_at", "id"]
         verbose_name = "zgłoszenie"
         verbose_name_plural = "zgłoszenia"
         indexes = [models.Index(fields=["event", "status", "created_at"], name="signup_queue_idx")]
@@ -55,3 +84,7 @@ class Signup(models.Model):
 
     def __str__(self):
         return f"{self.volunteer} → {self.event}"
+
+    @property
+    def is_active(self):
+        return self.status in ACTIVE_STATUSES
