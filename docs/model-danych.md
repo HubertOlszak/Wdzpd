@@ -182,6 +182,9 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Lista rezerwowa to zgłoszenia ze statusem `waitlisted`**, w kolejności `created_at`. Osobna tabela kolejki nie jest potrzebna.
 - **Nowe zgłoszenie nie wyprzedza listy rezerwowej.** Trafia na jej koniec, gdy zatwierdzonych jest komplet albo ktoś już na niej czeka.
 - **Awans z listy rezerwowej nie zatwierdza.** Awansowany przechodzi do `pending` i czeka na decyzję organizatora, tak jak w [scenariuszu z person](persony.md#założenie-wspólnego-scenariusza).
+- **Po zatwierdzeniu kompletu oczekujący trafiają na listę rezerwową** w kolejności zapisu, a nie są odrzucani. Gdy ktoś się wycofa, awansują bez ponownego zapisu.
+- **Organizator nie omija kolejki.** Zatwierdza tylko oczekujących, a na liście rezerwowej liczy się czas zapisu.
+- **Organizator decyduje do końca akcji**, bo ktoś może przyjść, zanim zdąży go zatwierdzić. Od rozpoczęcia akcji nikt nie awansuje sam, a wolne miejsce może dostać każdy z listy.
 - **Zapisać się i wycofać można do rozpoczęcia akcji.** Późne wycofanie jest lepsze niż nieobecność bez słowa, a miejsce dostaje następna osoba.
 - **Kolizja terminów wymaga zgody, ale nie blokuje.** Zapis na akcję w czasie innej przechodzi dopiero po potwierdzeniu przez wolontariusza.
 - **Anulowanie akcji nie zmienia statusów zgłoszeń.** Zapisy, wycofania i awanse są wtedy zamknięte, a po zgłoszeniach widać, kogo powiadomić.
@@ -197,7 +200,7 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 
 Model pozwala na każdą odpowiedź na pytania z [event stormingu](event-storming.md#gorące-punkty); rozstrzygnięcia zmieniają tylko logikę modułów:
 
-- 1: co z oczekującymi, gdy organizator zatwierdzi komplet (#19); propozycja: trafiają na listę rezerwową w kolejności zapisu;
+- 1: co z oczekującymi, gdy organizator zatwierdzi komplet: przyjęta propozycja jest wyżej, w decyzjach (#19);
 - 2, 3 i 4: awans, kolizje terminów i wycofanie: przyjęte propozycje są wyżej, w decyzjach (#18);
 - 5, 6, 7 i 10: usuwanie, zmniejszenie limitu, kończenie i blokada akcji: przyjęte propozycje są wyżej, w decyzjach (#17);
 - 8 i 13: wydawanie i weryfikacja potwierdzeń (#44);

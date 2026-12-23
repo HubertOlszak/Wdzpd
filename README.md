@@ -167,7 +167,7 @@ Nowa akcja jest szkicem (`draft`). Dozwolone przejścia:
 - Zmiana, która nie pasuje do statusu (np. edycja anulowanej akcji), daje 409. Usunąć można tylko szkic.
 - W żądaniach podajemy id: `category` z `GET /api/v1/categories/`, `required_skills` z `GET /api/v1/skills/`. W odpowiedziach wracają razem z nazwami.
 - Miejsce to `address`, `city` i opcjonalny punkt `location`, np. `{"lat": 51.207, "lng": 16.161}`. Zmiana adresu bez nowego punktu usuwa stary. Dopóki nie ma geokodowania (#52), punkt bywa pusty (`null`).
-- Limit miejsc nie może spaść poniżej liczby zatwierdzonych zgłoszeń. Podniesienie go awansuje osoby z listy rezerwowej.
+- Limit miejsc nie może spaść poniżej liczby zatwierdzonych zgłoszeń. Podniesienie go awansuje osoby z listy rezerwowej, a obniżenie do liczby zatwierdzonych przenosi na nią oczekujących.
 - `free_places` to limit bez zatwierdzonych zgłoszeń, a `waitlist_count` to liczba osób na liście rezerwowej. Gdy ktoś na niej czeka, nowy zapis trafi za nim, nawet jeśli są wolne miejsca.
 - Zablokowanie organizacji ukrywa jej akcje, a odblokowanie je przywraca.
 
@@ -175,7 +175,7 @@ Moduł, który ma reagować na zmiany akcji, podłącza się do sygnału `event_
 
 ### Zapisy
 
-Endpointy są pod `/api/v1/signups/`, w Swagger UI w grupie „zapisy”. Wymagają zalogowania i pokazują tylko własne zgłoszenia.
+Endpointy są w Swagger UI w grupie „zapisy” i wymagają zalogowania. Wolontariusz pod `/api/v1/signups/` widzi tylko własne zgłoszenia:
 
 | Co | Jak |
 |---|---|
@@ -183,15 +183,25 @@ Endpointy są pod `/api/v1/signups/`, w Swagger UI w grupie „zapisy”. Wymaga
 | wycofanie zgłoszenia | `POST …/{id}/withdraw/` |
 | moje zgłoszenia, od najnowszego | `GET /api/v1/signups/`, filtry `event` i `status` |
 
+Organizator akcji, dopóki organizacja nie jest zablokowana:
+
+| Co | Jak |
+|---|---|
+| zgłoszenia do akcji, w kolejności zapisu | `GET /api/v1/events/{id}/signups/`, filtr `status` |
+| zatwierdzenie albo odrzucenie | `POST /api/v1/signups/{id}/approve/` albo `…/reject/`, opcjonalnie z `{"comment": "…"}` |
+
 Nowe zgłoszenie ma status `pending` (czeka na decyzję organizatora) albo `waitlisted` (lista rezerwowa, z miejscem w kolejce w `waitlist_position`).
 
-- Limit liczy się względem zgłoszeń zatwierdzonych, więc oczekujących może być więcej niż miejsc. Decyzje organizatora dojdą w #19.
+- Limit liczy się względem zgłoszeń zatwierdzonych, więc oczekujących może być więcej niż miejsc. Gdy organizator zatwierdzi komplet, pozostali oczekujący przechodzą na listę rezerwową w kolejności zapisu.
 - Na listę rezerwową trafia zgłoszenie, gdy zatwierdzonych jest komplet albo ktoś już na niej czeka. Nowa osoba nie wyprzedza więc kolejki, nawet gdy miejsce właśnie się zwolniło.
 - Gdy zwolni się miejsce, pierwsza osoba z listy przechodzi do `pending` i czeka na decyzję organizatora.
-- Zapisać się i wycofać można do rozpoczęcia akcji, potem jest 409. Po wycofaniu można zapisać się ponownie, na koniec kolejki.
+- Zatwierdzić można tylko oczekujące zgłoszenie, więc kolejki nie da się ominąć. Odrzucić można też zatwierdzone i to z listy rezerwowej. Komentarz widzi wolontariusz.
+- Zapisać się i wycofać można do rozpoczęcia akcji, potem jest 409. Po wycofaniu albo odrzuceniu można zapisać się ponownie, na koniec kolejki.
+- Organizator decyduje do końca akcji. Od jej rozpoczęcia nikt już nie awansuje sam, a wolne miejsce może dostać każdy z listy rezerwowej.
+- Organizator widzi imię, nazwisko, e-mail i umiejętności wolontariusza. Imię i nazwisko mogą być puste, bo rejestracja ich nie wymaga.
 - Drugi zapis na tę samą akcję daje 409. Przy kolizji z inną akcją odpowiedź 409 ma też listę `collisions`; po potwierdzeniu przez użytkownika wysyłamy zapis jeszcze raz z `"accept_collisions": true`.
 
-Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `withdrawn`). Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a po zwolnieniu miejsca woła `promote_waitlisted` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
+Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `approved`, `rejected`, `withdrawn`). `waitlisted` wychodzi przy zapisie i wtedy, gdy oczekujący trafia na listę po komplecie. Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a potem woła `refresh_waitlist` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
 
 ## Zespół
 

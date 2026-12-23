@@ -113,3 +113,10 @@ class Event(models.Model):
     def signups_open(self):
         """Zapisać się i wycofać można do rozpoczęcia akcji."""
         return self.status == self.Status.PUBLISHED and self.starts_at > timezone.now()
+
+    @property
+    def is_over(self):
+        """Po terminie, nawet jeśli `finish_ended` jeszcze nie zmieniło statusu."""
+        return self.status == self.Status.FINISHED or (
+            self.status == self.Status.PUBLISHED and self.ends_at <= timezone.now()
+        )
