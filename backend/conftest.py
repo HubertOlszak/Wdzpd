@@ -9,6 +9,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from config import celery_app
 from dictionaries.models import Category
 from events.models import Event
 from organizations.models import Membership, Organization
@@ -23,6 +24,12 @@ def client_for(user=None):
     if user:
         client.force_authenticate(user)
     return client
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _eager_tasks():
+    # Zadania wykonują się od razu, w procesie testu, bez Redisa i workera.
+    celery_app.conf.update(task_always_eager=True, task_eager_propagates=True)
 
 
 @pytest.fixture(autouse=True)

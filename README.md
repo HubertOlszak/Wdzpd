@@ -43,8 +43,9 @@ Pozostałe przydatne polecenia:
 |---|---|
 | `docker compose up -d --build --wait` | uruchamia wszystko; powtórz po każdym `git pull` |
 | `docker compose logs -f backend` | pokazuje logi backendu |
+| `docker compose logs -f worker` | pokazuje logi zadań w tle |
 | `docker compose down` | wyłącza wszystko, dane w bazie zostają |
-| `docker compose down -v` | wyłącza wszystko i **kasuje bazę** |
+| `docker compose down -v` | wyłącza wszystko i **kasuje bazę** oraz kolejkę zadań |
 
 ## Praca nad kodem
 
@@ -57,7 +58,7 @@ Zadania są na [tablicy projektu](https://github.com/users/Bulileusz/projects/1)
 
 ### Backend
 
-Kod z `backend/` jest podłączony do kontenera, więc zmiany widać od razu. Polecenia uruchamiamy w kontenerze, bo GeoDjango wymaga bibliotek, których nie ma w Windows.
+Kod z `backend/` jest podłączony do kontenera, więc zmiany widać od razu. Wyjątkiem są zadania w tle: po zmianie ich kodu, także funkcji, które wywołują, uruchom `docker compose restart worker beat`. Polecenia uruchamiamy w kontenerze, bo GeoDjango wymaga bibliotek, których nie ma w Windows.
 
 | Polecenie | Co robi |
 |---|---|
@@ -95,6 +96,36 @@ Aplikacja działa wtedy pod <http://localhost:5173> i odświeża się po każdej
 | `npm install NAZWA` | nowa biblioteka |
 
 Adresy API budujemy przez `apiUrl()` z `frontend/src/api/client.ts`.
+
+### Zadania w tle i e-maile
+
+To, co trwa albo może się nie udać za pierwszym razem (e-maile, PDF-y, powiadomienia), wykonuje Celery poza żądaniem HTTP ([ADR-007](docs/adr/007-zadania-w-tle-celery-redis.md)). W Docker Compose odpowiadają za to trzy usługi: `redis` trzyma kolejkę, `worker` wykonuje zadania, a `beat` dodaje do kolejki zadania okresowe.
+
+**E-maile** wysyłamy zwykłym `send_mail` z Django. Wiadomość sama trafia do kolejki po zatwierdzeniu transakcji, a gdy serwer pocztowy nie odpowiada, worker ponawia wysyłkę przez około 45 minut. Załączników nie obsługujemy, w wiadomości podajemy link do pliku.
+
+**Nowe zadanie** piszemy w `tasks.py` swojego modułu; Celery samo je znajdzie:
+
+```python
+from celery import shared_task
+
+from .models import Certificate
+
+
+@shared_task
+def generate_certificate(certificate_id):
+    certificate = Certificate.objects.get(pk=certificate_id)
+    ...
+```
+
+- Zadanie dodajemy do kolejki przez `generate_certificate.delay_on_commit(certificate.pk)`. Zwykłe `delay` w środku transakcji uruchomiłoby je, zanim dane będą w bazie. W odbiorcach naszych sygnałów (`event_changed`, `signup_changed`, `organization_decided`) wystarczy `delay`, bo wychodzą one już po zatwierdzeniu.
+- Zadanie dostaje id, a nie obiekt, i samo czyta aktualne dane z bazy.
+- Zadanie może wykonać się drugi raz, np. po ponowieniu, więc najpierw sprawdza, czy praca nie jest już zrobiona.
+- Gdy zadanie zależy od czegoś, co bywa niedostępne, dodajemy ponawianie, jak w `backend/core/tasks.py`.
+- Jedno zadanie może trwać najwyżej 5 minut (`CELERY_TASK_TIME_LIMIT`).
+
+**Zadanie okresowe** dopisujemy do `CELERY_BEAT_SCHEDULE` w `backend/config/settings.py`. Wzór to kończenie akcji po terminie, co 5 minut, w `backend/events/tasks.py`.
+
+**W testach** zadania wykonują się od razu i bez Redisa, a ich błąd przerywa test. Zadanie dodane przez `delay_on_commit` wykona się w teście z fixture `django_capture_on_commit_callbacks(execute=True)`, a e-maile są w `django.core.mail.outbox`.
 
 ### Konta i logowanie
 
@@ -162,7 +193,7 @@ Nowa akcja jest szkicem (`draft`). Dozwolone przejścia:
 |---|---|---|
 | `draft` | `published` | organizacja jest zatwierdzona i niezablokowana, a termin jest w przyszłości |
 | `published` | `cancelled` | do końca akcji; anulowania nie da się cofnąć |
-| `published` | `finished` | po terminie, przez `docker compose exec backend python manage.py finish_events`; samo zacznie się dziać z Celery Beat (#14) |
+| `published` | `finished` | po terminie, samo, w ciągu 5 minut ([zadanie okresowe](#zadania-w-tle-i-e-maile)); od razu przez `docker compose exec backend python manage.py finish_events` |
 
 - Zmiana, która nie pasuje do statusu (np. edycja anulowanej akcji), daje 409. Usunąć można tylko szkic.
 - W żądaniach podajemy id: `category` z `GET /api/v1/categories/`, `required_skills` z `GET /api/v1/skills/`. W odpowiedziach wracają razem z nazwami.

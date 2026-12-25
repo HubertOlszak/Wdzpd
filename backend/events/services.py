@@ -104,7 +104,7 @@ def _check_capacity(event, capacity):
 
 @transaction.atomic
 def finish_ended():
-    """Kończy opublikowane akcje po terminie i zwraca ich liczbę. Uruchamiać cyklicznie (#14)."""
+    """Kończy opublikowane akcje po terminie i zwraca ich liczbę. Uruchamiane co 5 minut."""
     # Akcję, którą ktoś właśnie zmienia, pominie; zakończy ją następne uruchomienie.
     events = Event.objects.select_for_update(skip_locked=True).filter(
         status=Event.Status.PUBLISHED, ends_at__lte=timezone.now()
