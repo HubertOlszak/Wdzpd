@@ -193,7 +193,7 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Akcja kończy się po rozpoczęciu i ma co najmniej jedno miejsce.** Pilnuje tego baza, nie tylko formularz.
 - **Usunąć można tylko szkic akcji.** Opublikowaną można anulować, więc zapisani zawsze widzą, co się z nią stało.
 - **Limitu miejsc nie można obniżyć** poniżej liczby zatwierdzonych zgłoszeń.
-- **Akcja kończy się sama po terminie**, bez udziału organizatora (cykliczne uruchamianie: #14).
+- **Akcja kończy się sama po terminie**, bez udziału organizatora. Sprawdza to co 5 minut zadanie okresowe.
 - **Blokada organizacji ukrywa jej akcje**, ale nie zmienia ich statusu, więc odblokowanie je przywraca.
 
 ## Gorące punkty, od których zależy logika

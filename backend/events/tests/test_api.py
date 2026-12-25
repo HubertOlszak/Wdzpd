@@ -1,5 +1,6 @@
 import threading
 from datetime import timedelta
+from functools import partial
 
 import pytest
 from django.core.management import call_command
@@ -11,6 +12,7 @@ from dictionaries.models import Skill
 from events import services
 from events.models import Event
 from events.signals import event_changed
+from events.tasks import finish_ended_events
 from organizations.models import Organization
 from signups.models import Signup
 
@@ -434,7 +436,10 @@ def test_only_draft_can_be_deleted(draft, published, organizer):
     assert list(Event.objects.all()) == [published]
 
 
-def test_ended_events_are_finished(make_event, capsys):
+@pytest.mark.parametrize(
+    "finish", [finish_ended_events.delay, partial(call_command, "finish_events")]
+)
+def test_ended_events_are_finished(make_event, finish):
     past = make_event(status=Status.PUBLISHED, **ended())
     others = [
         make_event(status=Status.PUBLISHED, **ongoing()),
@@ -442,9 +447,8 @@ def test_ended_events_are_finished(make_event, capsys):
         make_event(status=Status.CANCELLED, **ended()),
     ]
 
-    call_command("finish_events")
+    finish()
 
-    assert "1" in capsys.readouterr().out
     past.refresh_from_db()
     assert past.status == Status.FINISHED
     for event in others:

@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -112,6 +113,9 @@ STATIC_URL = "static/"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Django oddaje e-maile do kolejki, a wysyła je worker przez EMAIL_TRANSPORT_BACKEND.
+EMAIL_BACKEND = "core.mail.QueuedEmailBackend"
+EMAIL_TRANSPORT_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 # Lokalnie Mailpit z Docker Compose; na serwerze SMTP dostawcy z loginem i TLS (issue #10).
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
@@ -120,6 +124,27 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Wdzpd <no-reply@localhost>")
+
+# Zadania w tle (ADR-007): kolejka w Redisie, wykonuje je usługa `worker`.
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+# Gdy Redis nie odpowiada, żądanie ma się po kilku sekundach skończyć błędem, a nie wisieć.
+# Jedno ponowienie wystarcza na połączenie zerwane przez restart Redisa.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3}
+CELERY_TASK_PUBLISH_RETRY_POLICY = {"max_retries": 1, "interval_start": 0}
+# Wyników nie zapisujemy: to, co ma zostać, zadanie zapisuje w bazie.
+CELERY_TASK_IGNORE_RESULT = True
+# Zawieszone zadanie nie może blokować workera.
+CELERY_TASK_TIME_LIMIT = 5 * 60
+CELERY_TIMEZONE = TIME_ZONE
+# Zadania okresowe; dodaje je do kolejki usługa `beat`. Godziny są w czasie polskim.
+CELERY_BEAT_SCHEDULE = {
+    "finish-ended-events": {
+        "task": "events.tasks.finish_ended_events",
+        "schedule": crontab(minute="*/5"),
+        # Po przerwie w pracy workera nie ma czego nadrabiać, wystarczy najnowsze uruchomienie.
+        "options": {"expires": 5 * 60},
+    },
+}
 
 # Strona frontendu, do której prowadzą linki z e-maili (aktywacja konta, nowe hasło).
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:8080").rstrip("/")

@@ -1,3 +1,15 @@
+# Wspólne dla backendu, workera i beat: ten sam obraz, kod i ustawienia.
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    POSTGRES_HOST: db
+    CELERY_BROKER_URL: redis://redis:6379/0
+    EMAIL_HOST: mailpit
+    EMAIL_PORT: 1025
+  volumes:
+    - ./backend:/app
+
 services:
   db:
     image: postgis/postgis:17-3.5
@@ -14,20 +26,28 @@ services:
       timeout: 5s
       retries: 20
 
+  # Kolejka zadań. Zapis na dysk, żeby zadania przetrwały restart.
+  redis:
+    image: redis:8.12-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 60s
+      timeout: 5s
+
   backend:
-    build: ./backend
+    <<: *backend
     command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
-    env_file: .env
-    environment:
-      POSTGRES_HOST: db
-      EMAIL_HOST: mailpit
-      EMAIL_PORT: 1025
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend:/app
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health', timeout=4)"]
@@ -36,6 +56,31 @@ services:
       start_interval: 2s
       interval: 60s
       timeout: 5s
+
+  # Wykonuje zadania w tle. Po zmianie kodu zadań: docker compose restart worker beat.
+  worker:
+    <<: *backend
+    command: celery -A config worker --loglevel INFO --concurrency 2
+    # Migracje wykonuje backend, zanim zgłosi gotowość.
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping --destination celery@$$HOSTNAME"]
+      start_period: 60s
+      start_interval: 5s
+      interval: 5m
+      timeout: 20s
+    # Czas na dokończenie rozpoczętych zadań przy wyłączaniu.
+    stop_grace_period: 1m
+
+  # Dodaje do kolejki zadania okresowe. Zawsze jedna sztuka, bo druga dublowałaby zadania.
+  beat:
+    <<: *backend
+    command: celery -A config beat --loglevel INFO --schedule /tmp/celerybeat-schedule
+    depends_on:
+      backend:
+        condition: service_healthy
 
   frontend:
     build:
@@ -56,3 +101,4 @@ services:
 
 volumes:
   db-data:
+  redis-data:
