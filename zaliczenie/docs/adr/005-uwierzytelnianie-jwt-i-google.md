@@ -1,8 +1,8 @@
 # ADR-005: Uwierzytelnianie: krótki JWT z refresh tokenem i logowanie przez Google (OIDC)
 
-- **Status:** Proponowana
+- **Status:** Zaakceptowana (2026-12-26)
 - **Data:** 2026-11-20, uzupełniona 2026-12-19 o wybór biblioteki ([próba](#6-próba-bibliotek-2026-12-19))
-- **Autorzy:** Maciej Bułhak (propozycja do dyskusji w zespole)
+- **Autorzy:** Maciej Bułhak, Hubert Olszak (przegląd)
 
 ---
 
