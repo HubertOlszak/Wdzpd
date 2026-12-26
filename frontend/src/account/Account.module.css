@@ -1,0 +1,204 @@
+@import '@fontsource-variable/inter';
+
+.shell {
+  --color-text: #152D35;
+  --color-primary: #00645D;
+  --color-primary-hover: #004D47;
+  --color-success: #146238;
+  --color-warning: #804400;
+  --color-error: #AD2435;
+  --color-border: #60747C;
+  --color-background: #F3F6F6;
+  --color-surface: #FFFFFF;
+  --color-success-surface: #E7F5EB;
+  --color-warning-surface: #FFF2DC;
+  --color-error-surface: #FDECEF;
+  --color-shadow: rgb(21 45 53 / 12%);
+  --font-family: "Inter";
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+  --font-size-14: 14px;
+  --font-size-16: 16px;
+  --font-size-24: 24px;
+  --font-size-36: 36px;
+  --line-height-14: 20px;
+  --line-height-16: 24px;
+  --line-height-24: 32px;
+  --line-height-36: 44px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --radius-6: 6px;
+  --radius-12: 12px;
+  --radius-99: 99px;
+  --breakpoint-mobile: 360px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1280px;
+  --shadow-card-x: 0px;
+  --shadow-card-y: 4px;
+  --shadow-card-blur: 12px;
+  --shadow-card-spread: 0px;
+  --control-min-height: 44px;
+  --control-border-width: 1px;
+  --control-focus-width: 2px;
+  --control-focus-offset: 2px;
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family), 'Inter Variable', sans-serif;
+  padding-bottom: var(--spacing-32);
+}
+
+.shell header {
+  background: var(--color-surface);
+}
+
+.shell nav {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-16);
+  max-width: 72rem;
+  margin: auto;
+  padding: var(--spacing-8) var(--spacing-16);
+  font-size: var(--font-size-14);
+  flex-wrap: wrap;
+}
+
+.shell a {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+  text-underline-offset: var(--spacing-4);
+}
+
+.shell nav a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  text-decoration: none;
+}
+
+.shell a[aria-current], .shell a:hover {
+  text-decoration: underline;
+}
+
+.shell .brand {
+  margin-right: auto;
+  font-size: var(--font-size-24);
+}
+
+.shell :focus-visible {
+  outline: var(--control-focus-width) solid var(--color-primary);
+  outline-offset: var(--control-focus-offset);
+}
+
+.card {
+  max-width: min(29rem, 100% - 2 * var(--spacing-16));
+  margin-top: var(--spacing-32);
+  background: var(--color-surface);
+  border-radius: var(--radius-12);
+  box-shadow: var(--shadow-card-x) var(--shadow-card-y) var(--shadow-card-blur) var(--color-shadow);
+  padding: var(--spacing-24);
+}
+
+.card h1 {
+  margin: 0 0 var(--spacing-24);
+  font-size: var(--font-size-24);
+  line-height: var(--line-height-24);
+}
+
+.card form {
+  display: grid;
+  gap: var(--spacing-16);
+}
+
+.card p {
+  margin: 0 0 var(--spacing-16);
+}
+
+.card form + p {
+  margin: var(--spacing-24) 0 0;
+  text-align: center;
+}
+
+.card label {
+  display: block;
+  font-weight: var(--font-weight-bold);
+  margin-bottom: var(--spacing-4);
+}
+
+.card button, .card input:not([type='checkbox']) {
+  width: 100%;
+  min-height: var(--control-min-height);
+  font: inherit;
+  color: inherit;
+  border-radius: var(--radius-6);
+  border: var(--control-border-width) solid var(--color-border);
+  padding: var(--spacing-8) var(--spacing-12);
+}
+
+.card .check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-8);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--font-size-14);
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.card button {
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+  border: none;
+}
+
+.card button:hover {
+  background: var(--color-primary-hover);
+}
+
+.card button:disabled {
+  cursor: wait;
+  background: var(--color-text);
+}
+
+.card small {
+  display: block;
+  margin-top: var(--spacing-4);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-14);
+}
+
+.card input[aria-invalid='true']:not([type='checkbox']) {
+  border-color: var(--color-error);
+}
+
+.card [role='alert'] {
+  color: var(--color-error);
+}
+
+.card [role='status'] {
+  color: var(--color-success);
+}
+
+@media (min-width: 768px) {
+  .shell nav { font-size: var(--font-size-16); gap: var(--spacing-24); }
+  .card { padding: var(--spacing-32); margin-top: 4rem; }
+  .card h1 { font-size: var(--font-size-36); line-height: var(--line-height-36); }
+}
+
+@media (min-width: 1280px) {
+  .shell nav { padding-block: var(--spacing-16); }
+  .card { margin-top: 5rem; }
+}
