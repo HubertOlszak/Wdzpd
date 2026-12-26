@@ -10,3 +10,7 @@ threads = 4
 
 # Domyślny katalog /tmp bywa w kontenerze na dysku, co potrafi zawiesić proces.
 worker_tmp_dir = "/dev/shm"
+
+# Gniazdo dla narzędzia `gunicornc`, którego nie używamy. Powstaje w katalogu domowym,
+# a użytkownik w obrazie go nie ma, więc przy starcie był błąd w logach.
+control_socket_disable = True
