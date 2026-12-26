@@ -2,7 +2,7 @@ from django.urls import include, path, re_path
 from rest_framework.routers import SimpleRouter
 
 from .admin_views import AdminUserViewSet
-from .views import GoogleLoginView, PasswordChangeView, UserView
+from .views import GoogleLoginView, PasswordChangeView, UserExportView, UserView
 
 router = SimpleRouter()
 router.register("users", AdminUserViewSet)
@@ -13,6 +13,7 @@ urlpatterns = [
     # Przed adresami biblioteki, bo zastępują jej widoki; ukośnik na końcu jest tam opcjonalny.
     re_path(r"^auth/user/?$", UserView.as_view(), name="rest_user_details"),
     re_path(r"^auth/password/change/?$", PasswordChangeView.as_view(), name="rest_password_change"),
+    path("auth/user/export/", UserExportView.as_view(), name="user_export"),
     path("auth/", include("dj_rest_auth.urls")),
     path("auth/registration/", include("dj_rest_auth.registration.urls")),
     path("auth/google/", GoogleLoginView.as_view(), name="google_login"),

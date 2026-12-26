@@ -15,10 +15,12 @@ from django.contrib.auth import get_user_model, logout
 from django.db import transaction
 from drf_spectacular.contrib.rest_auth import RestAuthDetailSerializer
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
-from rest_framework import serializers
+from rest_framework import generics, serializers
 from rest_framework.permissions import SAFE_METHODS
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
+from .export_serializers import UserExportSerializer
 from .serializers import UserSerializer, UserUpdateSerializer
 
 
@@ -124,4 +126,24 @@ class PasswordChangeView(BasePasswordChangeView):
         # (bez tokenu) trwa dalej sama.
         if request.auth:
             set_jwt_cookies(response, *jwt_encode(request.user))
+        return response
+
+
+@extend_schema(summary="Eksport wszystkich moich danych do pliku JSON")
+class UserExportView(generics.RetrieveAPIView):
+    """Konto, profil, zgody, połączone konta Google, zgłoszenia i organizacje."""
+
+    serializer_class = UserExportSerializer
+    renderer_classes = [JSONRenderer]
+
+    def get_object(self):
+        return self.request.user
+
+    def get_renderer_context(self):
+        # Plik czyta człowiek, więc z wcięciami.
+        return super().get_renderer_context() | {"indent": 2}
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        response["Content-Disposition"] = 'attachment; filename="wdzpd-moje-dane.json"'
         return response

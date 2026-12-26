@@ -230,6 +230,12 @@ Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmie
 - Zmiana miejscowości na inną bez nowego punktu usuwa stary, bo wskazywałby poprzednią okolicę. Dopisanie miejscowości do samego punktu go nie rusza.
 - Adresu e-mail tu nie zmienimy.
 
+### Dane osobowe
+
+`GET /api/v1/auth/user/export/` zwraca plik `wdzpd-moje-dane.json` ze wszystkim, co system wie o zalogowanym użytkowniku: konto i profil, zgody (`terms_accepted_at`, `location_consent`), połączone konta Google, zgłoszenia i organizacje. Razem z `GET /api/v1/auth/user/` realizuje to prawo do wglądu i eksportu z założeń (3.4).
+
+Moduł, który zapisuje nowe dane o użytkowniku, dopisuje je do `UserExportSerializer` w `backend/accounts/export_serializers.py`. Nowe pola profilu trafiają do eksportu same.
+
 ### Organizacje
 
 Endpointy są pod `/api/v1/organizations/`, w Swagger UI w grupie „organizacje”.

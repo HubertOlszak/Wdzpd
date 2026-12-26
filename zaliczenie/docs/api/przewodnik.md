@@ -158,6 +158,14 @@ sequenceDiagram
 
 Konfiguracja klienta OAuth jest opisana w [README](https://github.com/HubertOlszak/Wdzpd#logowanie-przez-google).
 
+## Dane osobowe
+
+`GET /api/v1/auth/user/export/` zwraca plik JSON ze wszystkimi danymi zalogowanego użytkownika: konto i profil, zgody, połączone konta Google, zgłoszenia i organizacje.
+
+```bash
+curl -b ciasteczka.txt -o moje-dane.json http://localhost:8000/api/v1/auth/user/export/
+```
+
 ## Błędy
 
 Rodzaj błędu określa kod HTTP:
