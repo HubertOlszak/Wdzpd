@@ -1,8 +1,8 @@
 # ADR-005: Uwierzytelnianie: krótki JWT z refresh tokenem i logowanie przez Google (OIDC)
 
-- **Status:** Proponowana
+- **Status:** Zaakceptowana (2026-12-26)
 - **Data:** 2026-11-20, uzupełniona 2026-12-19 o wybór biblioteki ([próba](#6-próba-bibliotek-2026-12-19))
-- **Autorzy:** Maciej Bułhak (propozycja do dyskusji w zespole)
+- **Autorzy:** Maciej Bułhak, Hubert Olszak (przegląd)
 
 ---
 
@@ -67,7 +67,7 @@ Opcja 1 jako jedyna spełnia jednocześnie bezstanowe API i osobne wdrożenia fr
 
 ### Pozytywne
 - Jeden mechanizm autoryzacji dla kont e-mailowych i kont z Google.
-- Blokada użytkownika działa najpóźniej po wygaśnięciu access tokenu (około 15 minut); jego refresh tokeny trafiają od razu na czarną listę.
+- Blokada użytkownika działa od razu, bo każde żądanie z access tokenem i tak odczytuje konto z bazy; jego refresh tokeny trafiają na czarną listę.
 
 ### Negatywne
 - Ciasteczko z refresh tokenem wymaga, żeby frontend i backend były w tej samej domenie (np. subdomeny `app.` i `api.`). Inaczej przeglądarki mogą je blokować jako ciasteczko stron trzecich. Uwzględniamy to w [ADR-009](009-wdrozenie-docker-compose-i-ci.md).

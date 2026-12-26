@@ -254,6 +254,19 @@ def test_login_attempts_are_limited(api, member, monkeypatch):
     assert statuses == [400, 400, 400, 429]
 
 
+def test_login_limit_is_per_client_behind_proxy(api, member, monkeypatch):
+    monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", {"dj_rest_auth": "3/min"})
+
+    def fail_from(forwarded_for):
+        api.credentials(HTTP_X_FORWARDED_FOR=forwarded_for)
+        return login(api, password="inne-długie-hasło").status_code
+
+    # Ostatni adres dopisuje proxy, a wcześniejsze może zmyślić klient, więc nie omijają limitu.
+    assert [fail_from(f"10.0.0.{i}, 203.0.113.1") for i in range(4)] == [400, 400, 400, 429]
+    # Limit jednej osoby nie blokuje innych.
+    assert fail_from("203.0.113.2") == 400
+
+
 # Hasło
 
 

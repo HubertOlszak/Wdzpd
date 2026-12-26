@@ -1,0 +1,45 @@
+:root {
+  --ifm-color-primary: #1f6f8b;
+  --ifm-color-primary-dark: #1c647d;
+  --ifm-color-primary-darker: #1a5e76;
+  --ifm-color-primary-darkest: #164e61;
+  --ifm-color-primary-light: #227a99;
+  --ifm-color-primary-lighter: #2480a0;
+  --ifm-color-primary-lightest: #2890b5;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #6cc3de;
+  --ifm-color-primary-dark: #52b8d8;
+  --ifm-color-primary-darker: #45b3d5;
+  --ifm-color-primary-darkest: #2b9cbf;
+  --ifm-color-primary-light: #86cee4;
+  --ifm-color-primary-lighter: #93d3e7;
+  --ifm-color-primary-lightest: #b9e3f0;
+}
+
+/* Diagram mieści się w kolumnie, a po kliknięciu ma naturalny rozmiar i się przewija (diagramy.js). */
+div.docusaurus-mermaid-container {
+  overflow-x: auto;
+  cursor: zoom-in;
+}
+
+div.docusaurus-mermaid-container > svg {
+  height: auto;
+}
+
+div.docusaurus-mermaid-container::before {
+  content: 'Kliknij diagram, żeby zmienić rozmiar';
+  position: sticky;
+  left: 0;
+  font-size: 0.8rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+div.docusaurus-mermaid-container.powiekszony {
+  cursor: zoom-out;
+}
+
+div.docusaurus-mermaid-container.powiekszony > svg {
+  max-width: none;
+}

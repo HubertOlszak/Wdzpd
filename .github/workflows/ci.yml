@@ -46,6 +46,8 @@ jobs:
         run: $RUN ruff check .
       - name: Testy
         run: $RUN pytest
+      - name: Budowanie obrazu produkcyjnego
+        run: docker build --target production backend
 
   frontend:
     runs-on: ubuntu-latest

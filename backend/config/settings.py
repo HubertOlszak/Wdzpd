@@ -111,13 +111,19 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Tu `collectstatic` zbiera pliki panelu admina przy budowaniu obrazu produkcyjnego.
+STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Liczniki limitów logowania. Na serwerze backend działa w kilku procesach, więc są wspólne,
+# w Redisie. Bez CACHE_URL (lokalnie i w testach) wystarcza pamięć procesu.
+CACHES = {"default": env.cache_url("CACHE_URL", default="locmemcache://")}
 
 # Django oddaje e-maile do kolejki, a wysyła je worker przez EMAIL_TRANSPORT_BACKEND.
 EMAIL_BACKEND = "core.mail.QueuedEmailBackend"
 EMAIL_TRANSPORT_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-# Lokalnie Mailpit z Docker Compose; na serwerze SMTP dostawcy z loginem i TLS (issue #10).
+# Lokalnie Mailpit z Docker Compose; na serwerze SMTP dostawcy z loginem i TLS.
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
@@ -179,6 +185,9 @@ REST_FRAMEWORK = {
     # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami.
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"dj_rest_auth": "30/min"},
+    # Przed backendem stoi jedno proxy (nginx albo Caddy). Adres klienta to ostatni wpis
+    # w X-Forwarded-For; wcześniejsze klient mógł dopisać sam, żeby obejść limit.
+    "NUM_PROXIES": 1,
 }
 
 # Konta w django-allauth, wystawione w API przez dj-rest-auth (ADR-005, sekcja 6).
@@ -252,3 +261,19 @@ SPECTACULAR_SETTINGS = {
         "RecommendationReasonEnum": "recommendations.services.Reason",
     },
 }
+
+# Serwer: HTTPS obsługuje Caddy, który przekazuje zapytania do Gunicorna (docker-compose.prod.yml).
+if not DEBUG:
+    # Caddy zawsze ustawia ten nagłówek sam, więc klient nie może go podrobić.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Pliki panelu admina wystawia sama aplikacja; lokalnie robi to runserver.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    # Bez tego Django przy wyłączonym DEBUG nie zapisuje nigdzie błędów 500.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "root": {"handlers": ["console"]},
+    }
