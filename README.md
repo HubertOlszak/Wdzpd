@@ -289,7 +289,7 @@ Skąd taki podział:
 
 ## Stos technologiczny
 
-Propozycja w [ADR-ach](zaliczenie/docs/adr/README.md), do zatwierdzenia przez zespół: Django z Django REST Framework, React z TypeScriptem, PostgreSQL z PostGIS, Celery z Redisem, Docker Compose.
+Django z Django REST Framework, React z TypeScriptem, PostgreSQL z PostGIS, Celery z Redisem, Docker Compose. Uzasadnienie i status każdej decyzji są w [ADR-ach](zaliczenie/docs/adr/README.md).
 
 ## Projekt interfejsu
 
