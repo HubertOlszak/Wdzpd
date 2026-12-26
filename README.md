@@ -57,7 +57,7 @@ Pozostałe przydatne polecenia:
 
 ## Wdrożenie na serwer
 
-Na serwerze działa ten sam `docker-compose.yml` z nakładką `docker-compose.prod.yml` ([ADR-009](docs/adr/009-wdrozenie-docker-compose-i-ci.md)). Nakładka podmienia `runserver` na Gunicorna, wyłącza Mailpit i dodaje Caddy, który jako jedyny jest dostępny z internetu i sam pobiera certyfikaty HTTPS.
+Na serwerze działa ten sam `docker-compose.yml` z nakładką `docker-compose.prod.yml` ([ADR-009](zaliczenie/docs/adr/009-wdrozenie-docker-compose-i-ci.md)). Nakładka podmienia `runserver` na Gunicorna, wyłącza Mailpit i dodaje Caddy, który jako jedyny jest dostępny z internetu i sam pobiera certyfikaty HTTPS.
 
 `DOMENA` w tej sekcji to u nas `wolontariat.dev`.
 
