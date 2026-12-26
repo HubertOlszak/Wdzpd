@@ -197,6 +197,10 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Limitu miejsc nie można obniżyć** poniżej liczby zatwierdzonych zgłoszeń.
 - **Akcja kończy się sama po terminie**, bez udziału organizatora. Sprawdza to co 5 minut zadanie okresowe.
 - **Blokada organizacji ukrywa jej akcje**, ale nie zmienia ich statusu, więc odblokowanie je przywraca.
+- **Polecamy tylko akcje, na które można się od razu zapisać:** z wolnym miejscem i pustą listą rezerwową, bo inaczej nowe zgłoszenie trafiłoby na jej koniec.
+- **Rekomendacja zawsze ma powód.** Akcja, do której nic nie pasuje, nie jest polecana. Gdy nie pasuje żadna albo profil jest pusty, użytkownik dostaje najbliższe akcje bez powodów, żeby strona główna nie była pusta.
+- **Akcja poza promieniem nie jest „blisko”**, ale może być polecona z innego powodu. Gdy brakuje punktu na mapie, porównujemy miejscowość.
+- **Wcześniejsza aktywność to zakończone akcje z zatwierdzonym zgłoszeniem.** Gdy będzie ATTENDANCE (#43), można liczyć tylko te, na których wolontariusz był.
 
 ## Gorące punkty, od których zależy logika
 

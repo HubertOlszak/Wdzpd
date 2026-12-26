@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "organizations",
     "events",
     "signups",
+    "recommendations",
 ]
 
 MIDDLEWARE = [
@@ -149,6 +150,19 @@ CELERY_BEAT_SCHEDULE = {
 # Strona frontendu, do której prowadzą linki z e-maili (aktywacja konta, nowe hasło).
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:8080").rstrip("/")
 
+# Rekomendacje akcji (issue #22). Waga to najwięcej punktów, jakie daje kryterium; 0 je wyłącza.
+RECOMMENDATIONS = {
+    "WEIGHTS": {
+        "interests": 3,
+        "nearby": 3,
+        "skills": 2,
+        "known_organization": 1,
+        "similar_events": 1,
+    },
+    # Gdy użytkownik wskazał punkt na mapie, ale nie podał promienia.
+    "DEFAULT_RADIUS_KM": 30,
+}
+
 REST_FRAMEWORK = {
     # JWT z ciasteczka albo z nagłówka Authorization (ADR-005). Sesja zostaje dla zalogowanych
     # w panelu admina, żeby mogli od razu używać Swagger UI.
@@ -235,5 +249,6 @@ SPECTACULAR_SETTINGS = {
         "OrganizationStatusEnum": "organizations.models.Organization.Status",
         "EventStatusEnum": "events.models.Event.Status",
         "SignupStatusEnum": "signups.models.Signup.Status",
+        "RecommendationReasonEnum": "recommendations.services.Reason",
     },
 }

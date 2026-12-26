@@ -249,6 +249,29 @@ Nowe zgłoszenie ma status `pending` (czeka na decyzję organizatora) albo `wait
 
 Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `approved`, `rejected`, `withdrawn`). `waitlisted` wychodzi przy zapisie i wtedy, gdy oczekujący trafia na listę po komplecie. Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a potem woła `refresh_waitlist` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
 
+### Rekomendacje
+
+`GET /api/v1/recommendations/`, w Swagger UI w grupie „rekomendacje”, wymaga zalogowania. Zwraca akcje polecane użytkownikowi, od najlepiej dopasowanej, po 20 na stronie. Każda pozycja to `event`, czyli akcja w tej samej postaci co na liście akcji, i `reasons`, czyli powody od najważniejszego:
+
+```json
+{"event": {"id": 5, "title": "Sprzątanie parku", "...": "..."}, "reasons": [{"code": "nearby", "text": "blisko Ciebie"}]}
+```
+
+Polecamy tylko opublikowane, jeszcze nierozpoczęte akcje z wolnymi miejscami i pustą listą rezerwową, na które użytkownik nie ma aktywnego zgłoszenia.
+
+| `code` | `text` | Kiedy | Najwięcej punktów |
+|---|---|---|---|
+| `interests` | pasuje do Twoich zainteresowań | rodzaj wolontariatu jest w profilu | 3 |
+| `nearby` | blisko Ciebie | akcja jest w promieniu z profilu; w środku obszaru 3 punkty, na granicy 1,5 | 3 |
+| `skills` | pasuje do Twoich umiejętności | użytkownik ma co najmniej jedną z wymaganych umiejętności; punkty według tego, jaką ich część ma | 2 |
+| `known_organization` | znasz już tę organizację | użytkownik ma za sobą akcję tej organizacji | 1 |
+| `similar_events` | podobna do Twoich poprzednich akcji | użytkownik ma za sobą akcję tego rodzaju | 1 |
+
+- Punkty się sumują, a przy remisie pierwsza jest wcześniejsza akcja. Wagi i domyślny promień (30 km, gdy profil ma punkt bez promienia) są w `RECOMMENDATIONS` w `backend/config/settings.py`; waga 0 wyłącza kryterium.
+- Gdy akcja albo profil nie ma punktu na mapie, porównujemy miejscowość, a ta sama daje pełne 3 punkty. Punktu z profilu używamy tylko ze zgodą na lokalizację.
+- Akcja, którą użytkownik ma za sobą, to zakończona akcja z jego zatwierdzonym zgłoszeniem.
+- Akcji bez żadnego powodu nie ma na liście. Gdy nic nie pasuje, np. przy pustym profilu, lista zawiera wszystkie dostępne akcje od najbliższego terminu, z pustym `reasons`. Frontend może wtedy zatytułować je „Najbliższe akcje” i zachęcić do uzupełnienia profilu.
+
 ## Zespół
 
 | Osoba | GitHub |
