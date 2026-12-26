@@ -1,19 +1,29 @@
-"""Reguły kont: hasło oraz decyzje administratora, czyli blokada i rola administratora.
+"""Reguły kont: hasło, usunięcie konta oraz decyzje administratora, czyli blokada i rola.
 
 Administrator nie zmienia własnego konta, więc zawsze zostaje co najmniej jeden. Każda decyzja
 blokuje do końca transakcji wiersze obu kont, dlatego dwóch administratorów nie odbierze sobie
 roli nawzajem w tej samej chwili. Po zapisie wychodzi zdarzenie `user_changed`.
 """
 
+from uuid import uuid4
+
+from django.contrib.admin.models import LogEntry
 from django.db import transaction
+from django.db.models import CASCADE, ProtectedError, Value
+from django.db.models.functions import Replace
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from core.exceptions import Conflict
 from core.signals import send_after_commit
+from organizations import services as organizations
+from signups import services as signups
 
 from .models import User
-from .signals import Change, user_changed
+from .signals import Change, account_deleted, user_changed
+
+DELETED_NAME = "Konto usunięte"
 
 
 def _lock(administrator, user):
@@ -28,6 +38,8 @@ def _lock(administrator, user):
     # Ktoś mógł zablokować administratora albo odebrać mu rolę już po sprawdzeniu uprawnień.
     if not (administrator.is_active and administrator.is_staff):
         raise PermissionDenied("Nie masz już uprawnień administratora.")
+    if user.deleted_at:
+        raise Conflict("To konto zostało usunięte.")
     if user.is_superuser:
         raise Conflict("Konta superużytkownika nie można zmienić przez API.")
     return user
@@ -58,6 +70,67 @@ def set_password(user, password):
     # Tylko hasło, żeby zapis nie cofnął równoczesnej blokady konta ani zmiany roli.
     user.save(update_fields=["password"])
     _revoke_refresh_tokens(user)
+
+
+@transaction.atomic
+def delete_account(user):
+    """Usuwa konto na żądanie jego właściciela, a konto z historią anonimizuje.
+
+    O tym, co jest historią, decyduje model: wiersze z PROTECT zatrzymują konto (zgłoszenia),
+    a te z CASCADE znikają w obu przypadkach.
+    """
+    # Blokady zawsze w tej kolejności: konto, organizacje, akcje.
+    user = User.objects.select_for_update().filter(pk=user.pk, is_active=True).first()
+    if not user:
+        raise Conflict("Konto jest już usunięte albo zablokowane.")
+    if user.is_staff or user.is_superuser:
+        raise Conflict(
+            "Konta administratora nie można usunąć. Najpierw inny administrator musi odebrać rolę."
+        )
+    organizations.leave_all(user)
+    signups.withdraw_all(user)
+    # Przed usunięciem, bo potem tokeny nie są już powiązane z kontem.
+    _revoke_refresh_tokens(user)
+    _erase_from_admin_log(user.email)
+
+    user_id, anonymised = user.pk, False
+    try:
+        user.delete()
+    except ProtectedError:
+        _anonymise(user)
+        anonymised = True
+    send_after_commit(account_deleted, sender=User, user_id=user_id, anonymised=anonymised)
+
+
+def _anonymise(user):
+    for relation in User._meta.related_objects:
+        if relation.on_delete is CASCADE:
+            relation.related_model._default_manager.filter(**{relation.field.name: user}).delete()
+    for field in User._meta.many_to_many:
+        getattr(user, field.name).clear()
+    # Komentarz organizatora mógł zawierać dane wolontariusza.
+    user.signups.update(comment="")
+    # Czysty wiersz pod tym samym id: każde pole, także dodane w przyszłości, wraca do wartości
+    # domyślnej. Losowego adresu nikt nie zajmie, a w domenie .invalid nikt nie odbierze poczty.
+    anonymous = User(
+        pk=user.pk,
+        email=f"usuniete-{uuid4().hex}@konto.invalid",
+        first_name=DELETED_NAME,
+        date_joined=user.date_joined,
+        is_active=False,
+        deleted_at=timezone.now(),
+    )
+    anonymous.set_unusable_password()
+    anonymous.save(force_update=True)
+
+
+def _erase_from_admin_log(email):
+    """Dziennik panelu admina zapisuje adres przy zmianach konta i przy dodaniu organizatora."""
+    LogEntry.objects.filter(object_repr=email).update(object_repr=DELETED_NAME)
+    organizer, erased = f'"{email} w ', f'"{DELETED_NAME} w '
+    LogEntry.objects.filter(change_message__contains=organizer).update(
+        change_message=Replace("change_message", Value(organizer), Value(erased))
+    )
 
 
 @transaction.atomic

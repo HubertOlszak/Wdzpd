@@ -1,6 +1,8 @@
 """Serializery kont dla endpointów dj-rest-auth (ADR-005, sekcja 6)."""
 
 from allauth.account.utils import user_pk_to_url_str
+from allauth.socialaccount.models import SocialAccount
+from allauth.socialaccount.providers.oauth2.client import OAuth2Error
 from dj_rest_auth.registration.serializers import RegisterSerializer as BaseRegisterSerializer
 from dj_rest_auth.serializers import PasswordChangeSerializer as BasePasswordChangeSerializer
 from dj_rest_auth.serializers import (
@@ -17,6 +19,7 @@ from core.serializers import PointSerializer
 from dictionaries.serializers import CategorySerializer, SkillSerializer
 
 from . import services
+from .google import GoogleAdapter
 
 User = get_user_model()
 
@@ -83,6 +86,11 @@ class UserSerializer(serializers.ModelSerializer):
     location = PointSerializer(
         allow_null=True, read_only=True, help_text="Środek obszaru zainteresowania."
     )
+    has_password = serializers.BooleanField(
+        source="has_usable_password",
+        read_only=True,
+        help_text="`false`: konto tylko z Google, więc nie ma hasła do zmiany ani potwierdzania.",
+    )
 
     class Meta:
         model = User
@@ -97,6 +105,7 @@ class UserSerializer(serializers.ModelSerializer):
             "skills",
             "categories",
             "location_consent",
+            "has_password",
             "is_staff",
         ]
         read_only_fields = fields
@@ -151,3 +160,34 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     def to_representation(self, user):
         return UserSerializer(user, context=self.context).data
+
+
+class UserDeleteSerializer(serializers.Serializer):
+    """Potwierdzenie usunięcia konta: hasło albo świeże logowanie połączonym kontem Google."""
+
+    password = serializers.CharField(max_length=128, required=False, help_text="Obecne hasło.")
+    code = serializers.CharField(
+        required=False,
+        help_text="Kod z ponownego logowania przez Google, zdobyty tak samo jak do logowania.",
+    )
+
+    def validate(self, attrs):
+        if attrs.keys() not in ({"password"}, {"code"}):
+            raise serializers.ValidationError("Podaj hasło albo kod z logowania przez Google.")
+        return attrs
+
+    def validate_password(self, password):
+        if not self.context["request"].user.check_password(password):
+            raise serializers.ValidationError("Nieprawidłowe hasło.")
+        return password
+
+    def validate_code(self, code):
+        request = self.context["request"]
+        try:
+            uid = GoogleAdapter(request._request).get_account_uid(code)
+        except OAuth2Error as error:
+            raise serializers.ValidationError("Google nie przyjął kodu.") from error
+        linked = SocialAccount.objects.filter(user=request.user, provider="google", uid=uid)
+        if not linked.exists():
+            raise serializers.ValidationError("To inne konto Google niż połączone z Twoim kontem.")
+        return code

@@ -2,26 +2,32 @@ import secrets
 from urllib.parse import urlencode
 
 from allauth.account.models import EmailAddress
-from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.client import OAuth2Client
-from dj_rest_auth.jwt_auth import set_jwt_cookies
+from dj_rest_auth.jwt_auth import set_jwt_cookies, unset_jwt_cookies
 from dj_rest_auth.registration.serializers import SocialLoginSerializer
 from dj_rest_auth.registration.views import SocialLoginView
 from dj_rest_auth.utils import jwt_encode
 from dj_rest_auth.views import PasswordChangeView as BasePasswordChangeView
 from dj_rest_auth.views import UserDetailsView
-from django.conf import settings
 from django.contrib.auth import get_user_model, logout
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from drf_spectacular.contrib.rest_auth import RestAuthDetailSerializer
-from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
-from rest_framework import generics, serializers
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
+from . import services
 from .export_serializers import UserExportSerializer
-from .serializers import UserSerializer, UserUpdateSerializer
+from .google import GoogleAdapter
+from .serializers import UserDeleteSerializer, UserSerializer, UserUpdateSerializer
 
 
 class GoogleLoginSerializer(SocialLoginSerializer):
@@ -52,13 +58,12 @@ class GoogleLoginView(SocialLoginView):
     """
 
     serializer_class = GoogleLoginSerializer
-    adapter_class = GoogleOAuth2Adapter
+    adapter_class = GoogleAdapter
     client_class = OAuth2Client
 
     @property
     def callback_url(self):
-        # Ten sam adres musi być w przekierowaniu do Google i przy wymianie kodu.
-        return f"{settings.FRONTEND_URL}/logowanie/google"
+        return self.adapter_class(self.request).get_callback_url(self.request, app=None)
 
     @extend_schema(
         summary="Adres strony logowania Google",
@@ -107,8 +112,10 @@ class UserView(UserDetailsView):
     def get_object(self):
         if self.request.method in SAFE_METHODS:
             return self.request.user
-        # Z blokadą wiersza, żeby równoczesna zmiana nie przywróciła punktu po wycofaniu zgody.
-        return get_user_model().objects.select_for_update().get(pk=self.request.user.pk)
+        # Z blokadą wiersza, żeby równoczesna zmiana nie przywróciła punktu po wycofaniu zgody
+        # ani danych konta, które właśnie zostało usunięte.
+        accounts = get_user_model().objects.select_for_update().filter(deleted_at=None)
+        return get_object_or_404(accounts, pk=self.request.user.pk)
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
@@ -146,4 +153,29 @@ class UserExportView(generics.RetrieveAPIView):
     def retrieve(self, request, *args, **kwargs):
         response = super().retrieve(request, *args, **kwargs)
         response["Content-Disposition"] = 'attachment; filename="wdzpd-moje-dane.json"'
+        return response
+
+
+class UserDeleteView(generics.GenericAPIView):
+    """Konto znika od razu i nie da się go przywrócić. Zgłoszenia na nierozpoczęte akcje są
+    wycofywane, a z historii, czyli z pozostałych zgłoszeń, znikają dane osobowe."""
+
+    serializer_class = UserDeleteSerializer
+    # Hasła nie da się tu zgadywać szybciej niż przy logowaniu.
+    throttle_scope = "dj_rest_auth"
+
+    @extend_schema(
+        summary="Usunięcie mojego konta, potwierdzone hasłem albo przez Google",
+        responses={
+            204: None,
+            409: OpenApiResponse(
+                description="Konto administratora albo jedynego organizatora nadchodzących akcji."
+            ),
+        },
+    )
+    def post(self, request):
+        self.get_serializer(data=request.data).is_valid(raise_exception=True)
+        services.delete_account(request.user)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        unset_jwt_cookies(response)
         return response

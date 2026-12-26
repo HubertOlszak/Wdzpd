@@ -41,7 +41,7 @@ class UserAdmin(DjangoUserAdmin, admin.GISModelAdmin):
     search_fields = ["email", "first_name", "last_name"]
     filter_horizontal = ["skills", "categories", "groups", "user_permissions"]
     # Blokada i rola tylko przez API (/docs), bo tam unieważniają tokeny i wysyłają zdarzenie.
-    readonly_fields = ["is_active", "is_staff"]
+    readonly_fields = ["is_active", "is_staff", "deleted_at"]
     fieldsets = [
         (None, {"fields": ["email", "password"]}),
         ("Dane osobowe", {"fields": ["first_name", "last_name"]}),
@@ -54,7 +54,7 @@ class UserAdmin(DjangoUserAdmin, admin.GISModelAdmin):
             "Uprawnienia",
             {"fields": ["is_active", "is_staff", "is_superuser", "groups", "user_permissions"]},
         ),
-        ("Daty", {"fields": ["last_login", "date_joined"]}),
+        ("Daty", {"fields": ["last_login", "date_joined", "deleted_at"]}),
     ]
     add_fieldsets = [
         (None, {"classes": ["wide"], "fields": ["email", "password1", "password2"]}),

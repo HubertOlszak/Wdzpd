@@ -40,6 +40,7 @@ erDiagram
         datetime terms_accepted_at
         bool location_consent
         datetime date_joined
+        datetime deleted_at "pusta: konto nieusunięte"
     }
     SKILL {
         bigint id PK
@@ -181,7 +182,7 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
 - **Blokada konta odcina dostęp, ale nie zmienia danych.** Zgłoszenia zostają na swoich miejscach, a organizacje bez zmian, także gdy zablokowany był ich jedynym organizatorem. Odblokowanie przywraca więc stan sprzed blokady, razem z rolą administratora.
 - **Nowe hasło kończy sesje.** Reset i zmiana hasła unieważniają wszystkie tokeny konta; przy zmianie zalogowana zostaje tylko bieżąca przeglądarka.
-- **Administrator nie zmienia własnego konta**, więc zawsze zostaje co najmniej jeden. Kont superużytkowników (`is_superuser`, zakładane w konsoli) nie zmienia przez API nikt.
+- **Administrator nie zmienia ani nie usuwa własnego konta**, dopóki inny administrator nie odbierze mu roli, więc zawsze zostaje co najmniej jeden. Kont superużytkowników (`is_superuser`, zakładane w konsoli) nie zmienia przez API nikt.
 - **Używanej pozycji słownika nie można usunąć**, bo zniknęłaby z profili i akcji. Można zmienić jej nazwę.
 - **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.
 - **Odrzucona organizacja może się poprawić.** Po zmianie profilu przez organizatora wraca do statusu `pending`, bez zakładania nowej.
@@ -195,7 +196,12 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Kolizja terminów wymaga zgody, ale nie blokuje.** Zapis na akcję w czasie innej przechodzi dopiero po potwierdzeniu przez wolontariusza.
 - **Anulowanie akcji nie zmienia statusów zgłoszeń.** Zapisy, wycofania i awanse są wtedy zamknięte, a po zgłoszeniach widać, kogo powiadomić.
 - **Jedno aktywne zgłoszenie na akcję.** Baza nie pozwoli na drugie zgłoszenie oczekujące, zatwierdzone albo na liście rezerwowej. Po wycofaniu albo odrzuceniu można zapisać się ponownie.
-- **Konta z historią nie usuwamy.** Zgłoszenie blokuje usunięcie konta, więc usunięcie na żądanie oznacza anonimizację, a potwierdzenia mają kopię danych z chwili wystawienia.
+- **Konta z historią nie usuwamy.** Zgłoszenie, także wycofane, blokuje usunięcie konta, więc usunięcie na żądanie oznacza anonimizację, a potwierdzenia mają kopię danych z chwili wystawienia. Konto bez zgłoszeń znika całe.
+- **Anonimowe konto ma `deleted_at`** i na zawsze zostaje nieaktywne. Z pól zostają tylko `id` i `date_joined`, a adres zastępuje losowy, więc na poprzedni można od razu założyć nowe konto.
+- **Klucz do konta decyduje, co znika.** Dane z `CASCADE` (adresy e-mail, połączenie z Google, członkostwo) znikają zawsze, a z `PROTECT` (zgłoszenia) zostają przy anonimowym koncie. Komentarze organizatora czyścimy, bo mogły zawierać dane wolontariusza.
+- **Usunięcie konta wycofuje zgłoszenia na nierozpoczęte akcje**, więc miejsce dostaje następna osoba z listy rezerwowej.
+- **Nadchodząca akcja nie zostaje bez organizatora.** Jej jedyny organizator najpierw ją anuluje, a dopiero potem usuwa konto.
+- **Organizacja bez organizatora zostaje tylko z historią.** Jeśli nie miała opublikowanych akcji, znika razem z kontem ostatniego organizatora, bo jej dane są często danymi tej osoby.
 - **Akcja kończy się po rozpoczęciu i ma co najmniej jedno miejsce.** Pilnuje tego baza, nie tylko formularz.
 - **Usunąć można tylko szkic akcji.** Opublikowaną można anulować, więc zapisani zawsze widzą, co się z nią stało.
 - **Limitu miejsc nie można obniżyć** poniżej liczby zatwierdzonych zgłoszeń.
@@ -213,5 +219,6 @@ Model pozwala na każdą odpowiedź na pytania z [event stormingu](event-stormin
 - 1: co z oczekującymi, gdy organizator zatwierdzi komplet: przyjęta propozycja jest wyżej, w decyzjach (#19);
 - 2, 3 i 4: awans, kolizje terminów i wycofanie: przyjęte propozycje są wyżej, w decyzjach (#18);
 - 5, 6, 7 i 10: usuwanie, zmniejszenie limitu, kończenie i blokada akcji: przyjęte propozycje są wyżej, w decyzjach (#17);
+- 9: usunięcie konta: przyjęta propozycja jest wyżej, w decyzjach;
 - 8 i 13: wydawanie i weryfikacja potwierdzeń (#44);
 - 12: członkowie zespołu organizacji działają od razu, bo organizator to wpis w MEMBERSHIP.

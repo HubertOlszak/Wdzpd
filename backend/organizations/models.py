@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
+from django.db.models import Exists, OuterRef
 
 from .validators import validate_krs, validate_logo_size, validate_nip
 
@@ -17,6 +18,13 @@ class OrganizationQuerySet(models.QuerySet):
         # Podzapytanie zamiast złączenia: bez duplikatów i z możliwością select_for_update.
         own = Membership.objects.filter(user=user.pk).values("organization")
         return self.public() | self.filter(pk__in=own)
+
+    def with_only_organizer(self, user):
+        """Dodaje `only_organizer`: czy poza `user` nie prowadzi jej nikt z aktywnym kontem."""
+        others = Membership.objects.filter(
+            organization=OuterRef("pk"), user__is_active=True
+        ).exclude(user=user)
+        return self.annotate(only_organizer=~Exists(others))
 
 
 class Organization(models.Model):

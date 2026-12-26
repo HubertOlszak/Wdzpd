@@ -224,6 +224,7 @@ Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmie
 | `skills`, `categories` (interesujące rodzaje wolontariatu) | lista id z `GET /api/v1/skills/` i `GET /api/v1/categories/`; zastępuje poprzednią | lista z id i nazwami |
 | `location`, `search_radius_km` | środek obszaru zainteresowania, np. `{"lat": 51.207, "lng": 16.161}`, i promień w km, co najmniej 1; oba mogą być `null` | tak samo |
 | `location_consent` | zgoda na użycie lokalizacji | tak samo |
+| `has_password` | tylko do odczytu | `false` dla konta tylko z Google: zamiast zmiany hasła pokazujemy mu reset, a usunięcie konta potwierdza przez Google |
 | `is_staff` | tylko do odczytu | `true` dla administratora, np. żeby pokazać mu panel |
 
 - Punkt można zapisać tylko ze zgodą, wyrażoną wcześniej albo w tym samym żądaniu; bez niej jest 400. Wycofanie zgody usuwa punkt. Miejscowość i promień nie wymagają zgody.
@@ -234,7 +235,33 @@ Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmie
 
 `GET /api/v1/auth/user/export/` zwraca plik `wdzpd-moje-dane.json` ze wszystkim, co system wie o zalogowanym użytkowniku: konto i profil, zgody (`terms_accepted_at`, `location_consent`), połączone konta Google, zgłoszenia i organizacje. Razem z `GET /api/v1/auth/user/` realizuje to prawo do wglądu i eksportu z założeń (3.4).
 
-Moduł, który zapisuje nowe dane o użytkowniku, dopisuje je do `UserExportSerializer` w `backend/accounts/export_serializers.py`. Nowe pola profilu trafiają do eksportu same.
+`POST /api/v1/auth/user/delete/` od razu i nieodwracalnie usuwa konto zalogowanego użytkownika. Żądanie zawiera potwierdzenie, jedno z dwóch:
+- `{"password": "…"}` z obecnym hasłem;
+- `{"code": "…"}` z ponownego logowania połączonym kontem Google. Frontend zdobywa kod tak samo jak do [logowania](#logowanie-przez-google), tylko zapamiętuje (np. w `sessionStorage`), że po powrocie ma go wysłać tutaj.
+
+Co się dzieje z danymi:
+
+| Co | Po usunięciu konta |
+|---|---|
+| konto bez zgłoszeń | znika całe |
+| konto z co najmniej jednym zgłoszeniem, także wycofanym | zostaje anonimowe: bez adresu, imienia, profilu i zgód, jako „Konto usunięte” z adresem `usuniete-…@konto.invalid`. Nie da się na nie zalogować ani go odblokować, a administrator nie widzi go w API |
+| zgłoszenia na akcje, które się nie zaczęły | są wycofywane, więc zwalniają miejsce, a pierwsza osoba z listy rezerwowej awansuje |
+| pozostałe zgłoszenia | zostają w historii organizacji, bez komentarza organizatora, bo mógł zawierać dane wolontariusza |
+| połączenie z Google | znika; dostęp aplikacji użytkownik może też cofnąć w ustawieniach konta Google |
+| organizacja, którą prowadzi też ktoś inny | bez zmian |
+| organizacja, której nie prowadzi nikt inny | znika razem ze szkicami akcji, a gdy ma opublikowane kiedyś akcje, zostaje bez organizatora; nowego przypisuje superużytkownik w panelu admina Django |
+
+- Jedyny organizator nadchodzącej akcji dostaje 409 i musi ją najpierw anulować, żeby zapisani wiedzieli, na czym stoją. Zablokowany współorganizator się nie liczy. Akcje zablokowanej organizacji nie przeszkadzają, bo i tak są ukryte, a organizator nie może ich zmienić.
+- Administrator też dostaje 409: rolę musi mu najpierw odebrać inny administrator, więc zawsze zostaje co najmniej jeden.
+- Na ten sam adres i to samo konto Google można od razu założyć nowe konto. Nie wraca do niego nic z poprzedniego. E-mail aktywacyjny na jeden adres wychodzi najwyżej raz na 3 minuty, co widać tylko przy szybkich testach.
+- Zablokowany użytkownik nie usunie konta sam, bo się nie zaloguje. Jego prośbę obsługuje administrator, np. zdejmując blokadę.
+
+Moduł, który zapisuje nowe dane o użytkowniku:
+- dopisuje je do `UserExportSerializer` w `backend/accounts/export_serializers.py`; nowe pola profilu trafiają do eksportu same;
+- wybiera `on_delete` klucza do konta: `CASCADE` dla danych prywatnych (np. powiadomienia), które znikają razem z kontem, także anonimizowanym, a `PROTECT` dla historii, która ma zostać przy anonimowym koncie. Danych osobowych z takiej historii pozbywa się `_anonymise` w `backend/accounts/services.py`;
+- nie wysyła niczego do kont z `is_active = False`.
+
+Na usunięcie konta można zareagować (np. w logach) przez sygnał `account_deleted` z `backend/accounts/signals.py`. Dostaje `user_id` i `anonymised`, bez danych osobowych.
 
 ### Organizacje
 

@@ -166,6 +166,20 @@ Konfiguracja klienta OAuth jest opisana w [README](https://github.com/HubertOlsz
 curl -b ciasteczka.txt -o moje-dane.json http://localhost:8000/api/v1/auth/user/export/
 ```
 
+`POST /api/v1/auth/user/delete/` usuwa konto od razu i bez możliwości cofnięcia. Wymaga potwierdzenia hasłem:
+
+```bash
+curl -b ciasteczka.txt http://localhost:8000/api/v1/auth/user/delete/ \
+  -H "Content-Type: application/json" \
+  -d '{"password": "dlugie-haslo-testowe"}'
+```
+
+- Konto bez hasła (`"has_password": false` w `/api/v1/auth/user/`) wysyła zamiast niego `code` z ponownego [logowania przez Google](#logowanie-przez-google).
+- Odpowiedź 204 usuwa ciasteczka. Złe hasło albo kod daje 400.
+- 409 oznacza konto administratora albo jedynego organizatora nadchodzących akcji. Powód jest w `detail`.
+- Zgłoszenia na nierozpoczęte akcje zostają wycofane. Konto z historią zgłoszeń zostaje jako anonimowe „Konto usunięte” ([model danych](../model-danych.md#decyzje-w-modelu)).
+- Na ten sam adres można od razu założyć nowe, puste konto.
+
 ## Błędy
 
 Rodzaj błędu określa kod HTTP:

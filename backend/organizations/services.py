@@ -1,8 +1,10 @@
-"""Decyzje administratora o organizacjach.
+"""Decyzje administratora o organizacjach i odejście organizatora, który usuwa konto.
 
-Każda blokuje wiersz organizacji do końca transakcji, więc równoczesna decyzja albo edycja
+Każda decyzja blokuje wiersz organizacji do końca transakcji, więc równoczesna decyzja albo edycja
 profilu nie nadpisze jej starymi danymi. Po zapisie wychodzi zdarzenie `organization_decided`.
 """
+
+from functools import partial
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -10,8 +12,9 @@ from django.utils import timezone
 
 from core.exceptions import Conflict
 from core.signals import send_after_commit
+from events.models import Event
 
-from .models import Organization
+from .models import Membership, Organization
 from .signals import Decision, organization_decided
 
 
@@ -69,3 +72,31 @@ def unblock(organization_id):
         raise Conflict("Organizacja nie jest zablokowana.")
     organization.blocked_at = None
     return _save(organization, Decision.UNBLOCKED)
+
+
+@transaction.atomic
+def leave_all(user):
+    """Odejście z wszystkich organizacji. Akcja, na którą ktoś się zapisał, nie może zostać bez
+    organizatora, a organizacja bez organizatora i bez opublikowanych akcji znika."""
+    memberships = Membership.objects.filter(user=user)
+    # Blokada, żeby dwóch ostatnich organizatorów nie odeszło w tej samej chwili.
+    organizations = Organization.objects.select_for_update().order_by("pk")
+    ids = [o.pk for o in organizations.filter(pk__in=memberships.values("organization"))]
+    organizations = Organization.objects.filter(pk__in=ids)
+
+    led_alone = organizations.with_only_organizer(user).filter(only_organizer=True)
+    needing_organizer = led_alone.filter(pk__in=Event.objects.current().values("organization"))
+    if needing_organizer:
+        raise Conflict(
+            "Najpierw anuluj nadchodzące akcje organizacji, których nie prowadzi nikt inny: "
+            f"{', '.join(organization.name for organization in needing_organizer)}."
+        )
+
+    memberships.delete()
+    abandoned = organizations.filter(members=None)
+    Event.objects.filter(organization__in=abandoned, status=Event.Status.DRAFT).delete()
+    for organization in abandoned.filter(events=None):
+        organization.delete()
+        if organization.logo:
+            logo = organization.logo
+            transaction.on_commit(partial(logo.storage.delete, logo.name))
