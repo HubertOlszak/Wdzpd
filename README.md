@@ -117,7 +117,7 @@ def generate_certificate(certificate_id):
     ...
 ```
 
-- Zadanie dodajemy do kolejki przez `generate_certificate.delay_on_commit(certificate.pk)`. Zwykłe `delay` w środku transakcji uruchomiłoby je, zanim dane będą w bazie. W odbiorcach naszych sygnałów (`event_changed`, `signup_changed`, `organization_decided`) wystarczy `delay`, bo wychodzą one już po zatwierdzeniu.
+- Zadanie dodajemy do kolejki przez `generate_certificate.delay_on_commit(certificate.pk)`. Zwykłe `delay` w środku transakcji uruchomiłoby je, zanim dane będą w bazie. W odbiorcach naszych sygnałów (`event_changed`, `signup_changed`, `organization_decided`, `user_changed`) wystarczy `delay`, bo wychodzą one już po zatwierdzeniu.
 - Zadanie dostaje id, a nie obiekt, i samo czyta aktualne dane z bazy.
 - Zadanie może wykonać się drugi raz, np. po ponowieniu, więc najpierw sprawdza, czy praca nie jest już zrobiona.
 - Gdy zadanie zależy od czegoś, co bywa niedostępne, dodajemy ponawianie, jak w `backend/core/tasks.py`.
@@ -233,6 +233,34 @@ Nowe zgłoszenie ma status `pending` (czeka na decyzję organizatora) albo `wait
 - Drugi zapis na tę samą akcję daje 409. Przy kolizji z inną akcją odpowiedź 409 ma też listę `collisions`; po potwierdzeniu przez użytkownika wysyłamy zapis jeszcze raz z `"accept_collisions": true`.
 
 Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `approved`, `rejected`, `withdrawn`). `waitlisted` wychodzi przy zapisie i wtedy, gdy oczekujący trafia na listę po komplecie. Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a potem woła `refresh_waitlist` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
+
+### Administracja
+
+Administrator to konto z `is_staff`. Pierwsze zakłada polecenie `createsuperuser` ([wyżej](#uruchomienie-lokalne)), a kolejnym rolę nadaje się przez API. Panel administratora korzysta z tych endpointów:
+
+| Co | Gdzie |
+|---|---|
+| konta | `GET /api/v1/users/` z wyszukiwaniem `search` (e-mail, imię, nazwisko) i filtrami `blocked`, `role` (`administrator`, `organizer`) i `organization` (organizatorzy jednej organizacji); szczegóły pod `…/{id}/` |
+| blokada i rola administratora | `POST /api/v1/users/{id}/block/`, `…/unblock/`, `…/grant-admin/`, `…/revoke-admin/` |
+| organizacje | `GET /api/v1/organizations/?status=pending` i `?blocked=true`; decyzje są w opisie [organizacji](#organizacje) |
+| słowniki | `POST`, `PUT`, `PATCH` i `DELETE` pod `/api/v1/skills/` i `/api/v1/categories/` |
+
+Podgląd logów (#55) dojdzie jako osobny moduł pod `/api/v1/logs/`, też tylko dla administratora.
+
+Konta:
+- Blokada działa od razu, także z ważnym access tokenem: następne żądanie dostaje 401, a refresh tokeny są unieważnione. Po odblokowaniu trzeba zalogować się od nowa; tylko access token sprzed blokady zadziała do końca swoich 15 minut.
+- Blokada nie zmienia danych. Zgłoszenia zajmują swoje miejsca, a organizacje i ich akcje zostają widoczne. Przed blokadą warto sprawdzić `organizations` w szczegółach konta: przy `"only_organizer": true` nie będzie komu prowadzić organizacji, więc w razie potrzeby blokujemy ją osobno.
+- Odebranie roli administratora też działa od razu. Blokada nie odbiera roli, więc wraca ona razem z odblokowaniem.
+- Administrator nie zablokuje siebie i nie odbierze sobie roli, dzięki czemu zawsze zostaje co najmniej jeden.
+- Kont superużytkowników, czyli tych z `createsuperuser`, API nie zmienia. Żeby takie konto zablokować, inny superużytkownik najpierw odznacza mu status superużytkownika w panelu admina Django.
+- Decyzja niezgodna z tymi regułami albo ze stanem konta (np. blokada zablokowanego) daje 409.
+- W panelu admina Django blokada i rola są tylko do odczytu, bo tam nie unieważniałyby tokenów i nie wysyłały zdarzenia.
+
+Słowniki:
+- Pozycji użytej w akcji albo w czyimś profilu nie da się usunąć (409 z liczbą użyć). Można zmienić jej nazwę, a nowa pokaże się wszędzie.
+- Nazwy różniące się tylko wielkością liter albo spacjami to duplikat (400).
+
+Moduł, który ma reagować na decyzje o kontach (logi), podłącza się do sygnału `user_changed` z `backend/accounts/signals.py`. Dostaje `user`, `change` (`blocked`, `unblocked`, `admin_granted`, `admin_revoked`) i `administrator`, czyli kto zdecydował.
 
 ## Zespół
 

@@ -67,7 +67,7 @@ Opcja 1 jako jedyna spełnia jednocześnie bezstanowe API i osobne wdrożenia fr
 
 ### Pozytywne
 - Jeden mechanizm autoryzacji dla kont e-mailowych i kont z Google.
-- Blokada użytkownika działa najpóźniej po wygaśnięciu access tokenu (około 15 minut); jego refresh tokeny trafiają od razu na czarną listę.
+- Blokada użytkownika działa od razu, bo każde żądanie z access tokenem i tak odczytuje konto z bazy; jego refresh tokeny trafiają na czarną listę.
 
 ### Negatywne
 - Ciasteczko z refresh tokenem wymaga, żeby frontend i backend były w tej samej domenie (np. subdomeny `app.` i `api.`). Inaczej przeglądarki mogą je blokować jako ciasteczko stron trzecich. Uwzględniamy to w [ADR-009](009-wdrozenie-docker-compose-i-ci.md).
