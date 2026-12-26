@@ -80,7 +80,7 @@ docker compose up -d --build --wait
 docker compose exec backend python manage.py createsuperuser
 ```
 
-W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. Rekordy DNS muszą działać przed `docker compose up`, bo Caddy od razu prosi o certyfikaty. Panel admina jest publiczny i nie ma limitu prób logowania, więc hasło administratora musi być długie i losowe.
+W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. Rekordy DNS muszą działać przed `docker compose up`, bo Caddy od razu prosi o certyfikaty. Panel admina jest publiczny. Próby logowania do niego liczą się do tego samego limitu co logowanie przez API, 30 na minutę z jednego adresu, ale z wielu adresów da się próbować dalej, więc hasło administratora musi być długie i losowe.
 
 ### Nowa wersja
 

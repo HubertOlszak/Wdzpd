@@ -182,7 +182,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Limit tylko dla widoków logowania i rejestracji (throttle_scope w dj-rest-auth),
-    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami.
+    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami. Obejmuje też
+    # logowanie do panelu admina (accounts/admin.py).
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"dj_rest_auth": "30/min"},
     # Przed backendem stoi jedno proxy (nginx albo Caddy). Adres klienta to ostatni wpis

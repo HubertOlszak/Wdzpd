@@ -1,3 +1,4 @@
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import (
     AdminPasswordChangeForm,
@@ -5,9 +6,31 @@ from django.contrib.auth.forms import (
     UserChangeForm,
 )
 from django.contrib.gis import admin
+from django.core.exceptions import ValidationError
+from rest_framework.throttling import SimpleRateThrottle
 
 from . import services
 from .models import User
+
+
+class LoginThrottle(SimpleRateThrottle):
+    """Ten sam licznik co przy logowaniu przez API, więc panel nie daje dodatkowych prób."""
+
+    scope = "dj_rest_auth"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class LoginForm(AdminAuthenticationForm):
+    def clean(self):
+        # Przed sprawdzeniem hasła: po przekroczeniu limitu nie działa też poprawne.
+        if not LoginThrottle().allow_request(self.request, view=None):
+            raise ValidationError("Za dużo prób logowania. Spróbuj ponownie za minutę.")
+        return super().clean()
+
+
+admin.site.login_form = LoginForm
 
 
 class UserCreationForm(AdminUserCreationForm):

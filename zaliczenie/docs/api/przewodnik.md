@@ -216,7 +216,7 @@ Pozostałe błędy mają komunikat w `detail`:
 
 Kolizja terminów przy zapisie to też 409, ale z listą `collisions`. Po zgodzie użytkownika wysyłamy zapis jeszcze raz z `"accept_collisions": true`.
 
-Limit to 30 zapytań na minutę od jednego klienta, wspólnie dla logowania (także przez Google), wylogowania, rejestracji, resetu i zmiany hasła.
+Limit to 30 zapytań na minutę od jednego klienta, wspólnie dla logowania (także przez Google i do panelu admina), wylogowania, rejestracji, resetu i zmiany hasła oraz usunięcia konta.
 
 ## Listy i stronicowanie
 
