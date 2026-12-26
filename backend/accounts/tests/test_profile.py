@@ -75,6 +75,7 @@ def test_user_fills_profile(volunteer, method):
         "email": volunteer.email,
         "skills": [{"id": skill.pk, "name": "Prawo jazdy"}],
         "categories": [{"id": category.pk, "name": "Ekologia"}],
+        "has_password": False,
         "is_staff": False,
     }
     assert client_for(User.objects.get()).get(URL).json() == response.json()

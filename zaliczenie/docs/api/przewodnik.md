@@ -119,11 +119,17 @@ sequenceDiagram
 
 `POST /api/v1/auth/logout/` usuwa oba ciasteczka i unieważnia token `refresh`. Gdy tego tokenu nie ma albo jest już unieważniony, odpowiedź to 401, ale ciasteczka i tak znikają, więc użytkownik jest wylogowany.
 
-### Reset hasła
+### Reset i zmiana hasła
+
+Gdy użytkownik nie pamięta hasła:
 
 1. `POST /api/v1/auth/password/reset/` z polem `email`. Odpowiedź 200 przychodzi także dla nieznanego adresu, żeby nie zdradzać, kto ma konto.
 2. Link z e-maila prowadzi do `…/nowe-haslo/<uid>/<token>`.
 3. `POST /api/v1/auth/password/reset/confirm/` z polami `uid`, `token`, `new_password1` i `new_password2`. Link działa raz.
+
+Zalogowany użytkownik zmienia hasło przez `POST /api/v1/auth/password/change/` z polami `old_password`, `new_password1` i `new_password2`.
+
+Nowe hasło kończy wszystkie sesje konta: wcześniejsze tokeny `access` i `refresh` od razu dają 401. Po zmianie hasła odpowiedź ustawia nowe ciasteczka, więc bieżąca przeglądarka zostaje zalogowana. Klient z tokenem w nagłówku musi zalogować się ponownie, tak jak każdy po resecie.
 
 ## Logowanie przez Google
 
@@ -151,6 +157,28 @@ sequenceDiagram
 - Zły albo zużyty kod i zablokowane konto dają 400, a konto Google bez potwierdzonego adresu 403.
 
 Konfiguracja klienta OAuth jest opisana w [README](https://github.com/HubertOlszak/Wdzpd#logowanie-przez-google).
+
+## Dane osobowe
+
+`GET /api/v1/auth/user/export/` zwraca plik JSON ze wszystkimi danymi zalogowanego użytkownika: konto i profil, zgody, połączone konta Google, zgłoszenia i organizacje.
+
+```bash
+curl -b ciasteczka.txt -o moje-dane.json http://localhost:8000/api/v1/auth/user/export/
+```
+
+`POST /api/v1/auth/user/delete/` usuwa konto od razu i bez możliwości cofnięcia. Wymaga potwierdzenia hasłem:
+
+```bash
+curl -b ciasteczka.txt http://localhost:8000/api/v1/auth/user/delete/ \
+  -H "Content-Type: application/json" \
+  -d '{"password": "dlugie-haslo-testowe"}'
+```
+
+- Konto bez hasła (`"has_password": false` w `/api/v1/auth/user/`) wysyła zamiast niego `code` z ponownego [logowania przez Google](#logowanie-przez-google).
+- Odpowiedź 204 usuwa ciasteczka. Złe hasło albo kod daje 400.
+- 409 oznacza konto administratora albo jedynego organizatora nadchodzących akcji. Powód jest w `detail`.
+- Zgłoszenia na nierozpoczęte akcje zostają wycofane. Konto z historią zgłoszeń zostaje jako anonimowe „Konto usunięte” ([model danych](../model-danych.md#decyzje-w-modelu)).
+- Na ten sam adres można od razu założyć nowe, puste konto.
 
 ## Błędy
 
@@ -188,7 +216,7 @@ Pozostałe błędy mają komunikat w `detail`:
 
 Kolizja terminów przy zapisie to też 409, ale z listą `collisions`. Po zgodzie użytkownika wysyłamy zapis jeszcze raz z `"accept_collisions": true`.
 
-Limit to 30 zapytań na minutę od jednego klienta, wspólnie dla logowania (także przez Google), wylogowania, rejestracji, resetu i zmiany hasła.
+Limit to 30 zapytań na minutę z jednego adresu, wspólnie dla logowania (także przez Google i do panelu admina), rejestracji i resetu hasła. Nie ma znaczenia, czy klient jest zalogowany. Wylogowanie, zmiana hasła i usunięcie konta mają osobny licznik, 30 zapytań na minutę na konto.
 
 ## Listy i stronicowanie
 

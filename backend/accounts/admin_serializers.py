@@ -1,10 +1,9 @@
 """Konta widziane przez administratora: tylko dane potrzebne do decyzji (założenia, punkt 3.4)."""
 
-from django.db.models import Exists, OuterRef
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from organizations.models import Membership, Organization
+from organizations.models import Organization
 
 from .models import User
 
@@ -58,10 +57,7 @@ class AdminUserDetailSerializer(AdminUserSerializer):
 
     @extend_schema_field(AdminUserOrganizationSerializer(many=True))
     def get_organizations(self, user):
-        others = Membership.objects.filter(
-            organization=OuterRef("pk"), user__is_active=True
-        ).exclude(user=user)
-        organizations = user.organizations.annotate(only_organizer=~Exists(others))
+        organizations = user.organizations.with_only_organizer(user)
         return AdminUserOrganizationSerializer(organizations, many=True).data
 
 

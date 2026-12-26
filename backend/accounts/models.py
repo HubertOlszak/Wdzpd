@@ -38,6 +38,7 @@ class User(AbstractUser):
     Logowanie adresem e-mail. Administrator to `is_staff`, a zablokowane konto ma
     `is_active = False`. Kont z historią nie usuwamy, tylko je anonimizujemy, dlatego
     zgłoszenia trzymają się konta przez PROTECT (gorący punkt 9 z event stormingu).
+    Zanonimizowane konto ma `deleted_at` i na zawsze zostaje nieaktywne.
     """
 
     username = None
@@ -61,6 +62,7 @@ class User(AbstractUser):
     )
     terms_accepted_at = models.DateTimeField("akceptacja regulaminu", null=True, blank=True)
     location_consent = models.BooleanField("zgoda na użycie lokalizacji", default=False)
+    deleted_at = models.DateTimeField("usunięte (anonimowe)", null=True, blank=True, editable=False)
 
     objects = UserManager()
 

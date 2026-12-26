@@ -182,8 +182,9 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Limit tylko dla widoków logowania i rejestracji (throttle_scope w dj-rest-auth),
-    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami.
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami. Obejmuje też
+    # logowanie do panelu admina (accounts/admin.py).
+    "DEFAULT_THROTTLE_CLASSES": ["accounts.throttling.AddressThrottle"],
     "DEFAULT_THROTTLE_RATES": {"dj_rest_auth": "30/min"},
     # Przed backendem stoi jedno proxy (nginx albo Caddy). Adres klienta to ostatni wpis
     # w X-Forwarded-For; wcześniejsze klient mógł dopisać sam, żeby obejść limit.
@@ -233,6 +234,8 @@ REST_AUTH = {
     "OLD_PASSWORD_FIELD_ENABLED": True,
     "REGISTER_SERIALIZER": "accounts.serializers.RegisterSerializer",
     "PASSWORD_RESET_SERIALIZER": "accounts.serializers.PasswordResetSerializer",
+    "PASSWORD_RESET_CONFIRM_SERIALIZER": "accounts.serializers.PasswordResetConfirmSerializer",
+    "PASSWORD_CHANGE_SERIALIZER": "accounts.serializers.PasswordChangeSerializer",
     "USER_DETAILS_SERIALIZER": "accounts.serializers.UserSerializer",
 }
 
@@ -241,6 +244,8 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    # Token pamięta skrót zapisanego hasła, więc po zmianie hasła nie działa żaden starszy.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 SPECTACULAR_SETTINGS = {

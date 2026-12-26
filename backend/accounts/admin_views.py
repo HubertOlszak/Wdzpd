@@ -41,7 +41,8 @@ def decision_schema(summary):
 class AdminUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """Konta użytkowników. Widzi je i zmienia tylko administrator."""
 
-    queryset = User.objects.all()
+    # Bez kont usuniętych, czyli anonimowych: nie ma w nich o czym decydować.
+    queryset = User.objects.filter(deleted_at=None)
     serializer_class = AdminUserDetailSerializer
     permission_classes = [IsAdminUser]
     lookup_value_regex = "[0-9]+"
@@ -54,7 +55,7 @@ class AdminUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
         return AdminUserSerializer if self.action == "list" else super().get_serializer_class()
 
     def get_queryset(self):
-        users = User.objects.all()
+        users = super().get_queryset()
         if self.action != "list":
             return users
         params = AdminUserFilterSerializer(data=self.request.query_params.dict())
