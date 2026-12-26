@@ -25,6 +25,8 @@ class UserAdmin(DjangoUserAdmin, admin.GISModelAdmin):
     list_display = ["email", "first_name", "last_name", "is_active", "is_staff"]
     search_fields = ["email", "first_name", "last_name"]
     filter_horizontal = ["skills", "categories", "groups", "user_permissions"]
+    # Blokada i rola tylko przez API (/docs), bo tam unieważniają tokeny i wysyłają zdarzenie.
+    readonly_fields = ["is_active", "is_staff"]
     fieldsets = [
         (None, {"fields": ["email", "password"]}),
         ("Dane osobowe", {"fields": ["first_name", "last_name"]}),

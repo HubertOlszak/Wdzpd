@@ -43,11 +43,11 @@ erDiagram
     }
     SKILL {
         bigint id PK
-        string name UK
+        string name UK "bez względu na wielkość liter"
     }
     CATEGORY {
         bigint id PK
-        string name UK "rodzaj wolontariatu"
+        string name UK "rodzaj wolontariatu, bez względu na wielkość liter"
     }
     ORGANIZATION {
         bigint id PK
@@ -177,6 +177,9 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Logowanie e-mailem.** Konto nie ma nazwy użytkownika, a adres e-mail jest unikalny bez względu na wielkość liter.
 - **Profil w koncie.** Umiejętności, zainteresowania i obszar są polami użytkownika, bez osobnej tabeli profilu.
 - **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
+- **Blokada konta odcina dostęp, ale nie zmienia danych.** Zgłoszenia zostają na swoich miejscach, a organizacje bez zmian, także gdy zablokowany był ich jedynym organizatorem. Odblokowanie przywraca więc stan sprzed blokady, razem z rolą administratora.
+- **Administrator nie zmienia własnego konta**, więc zawsze zostaje co najmniej jeden. Kont superużytkowników (`is_superuser`, zakładane w konsoli) nie zmienia przez API nikt.
+- **Używanej pozycji słownika nie można usunąć**, bo zniknęłaby z profili i akcji. Można zmienić jej nazwę.
 - **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.
 - **Odrzucona organizacja może się poprawić.** Po zmianie profilu przez organizatora wraca do statusu `pending`, bez zakładania nowej.
 - **Lista rezerwowa to zgłoszenia ze statusem `waitlisted`**, w kolejności `created_at`. Osobna tabela kolejki nie jest potrzebna.
