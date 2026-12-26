@@ -211,6 +211,22 @@ Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://conso
 
 Bez frontendu da się to sprawdzić w przeglądarce: otwórz `authorization_url`, zaloguj się w Google, skopiuj `code` z adresu, na który wróciła przeglądarka (z `%2F` zamienionym na `/`), i wyślij go w Swagger UI do `POST /api/v1/auth/google/`. Kod działa raz i tylko kilka minut.
 
+### Profil wolontariusza
+
+Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmienia wysłane pola. Te same dane są w polu `user` w odpowiedzi na logowanie.
+
+| Pole | W żądaniu | W odpowiedzi |
+|---|---|---|
+| `first_name`, `last_name`, `city` | tekst, może być pusty | tekst |
+| `skills`, `categories` (interesujące rodzaje wolontariatu) | lista id z `GET /api/v1/skills/` i `GET /api/v1/categories/`; zastępuje poprzednią | lista z id i nazwami |
+| `location`, `search_radius_km` | środek obszaru zainteresowania, np. `{"lat": 51.207, "lng": 16.161}`, i promień w km, co najmniej 1; oba mogą być `null` | tak samo |
+| `location_consent` | zgoda na użycie lokalizacji | tak samo |
+| `is_staff` | tylko do odczytu | `true` dla administratora, np. żeby pokazać mu panel |
+
+- Punkt można zapisać tylko ze zgodą, wyrażoną wcześniej albo w tym samym żądaniu; bez niej jest 400. Wycofanie zgody usuwa punkt. Miejscowość i promień nie wymagają zgody.
+- Zmiana miejscowości na inną bez nowego punktu usuwa stary, bo wskazywałby poprzednią okolicę. Dopisanie miejscowości do samego punktu go nie rusza.
+- Adresu e-mail tu nie zmienimy.
+
 ### Organizacje
 
 Endpointy są pod `/api/v1/organizations/`, w Swagger UI w grupie „organizacje”.
@@ -285,6 +301,29 @@ Nowe zgłoszenie ma status `pending` (czeka na decyzję organizatora) albo `wait
 - Drugi zapis na tę samą akcję daje 409. Przy kolizji z inną akcją odpowiedź 409 ma też listę `collisions`; po potwierdzeniu przez użytkownika wysyłamy zapis jeszcze raz z `"accept_collisions": true`.
 
 Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `approved`, `rejected`, `withdrawn`). `waitlisted` wychodzi przy zapisie i wtedy, gdy oczekujący trafia na listę po komplecie. Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a potem woła `refresh_waitlist` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
+
+### Rekomendacje
+
+`GET /api/v1/recommendations/`, w Swagger UI w grupie „rekomendacje”, wymaga zalogowania. Zwraca akcje polecane użytkownikowi, od najlepiej dopasowanej, po 20 na stronie. Każda pozycja to `event`, czyli akcja w tej samej postaci co na liście akcji, i `reasons`, czyli powody od najważniejszego:
+
+```json
+{"event": {"id": 5, "title": "Sprzątanie parku", "...": "..."}, "reasons": [{"code": "nearby", "text": "blisko Ciebie"}]}
+```
+
+Polecamy tylko opublikowane, jeszcze nierozpoczęte akcje z wolnymi miejscami i pustą listą rezerwową, na które użytkownik nie ma aktywnego zgłoszenia.
+
+| `code` | `text` | Kiedy | Najwięcej punktów |
+|---|---|---|---|
+| `interests` | pasuje do Twoich zainteresowań | rodzaj wolontariatu jest w profilu | 3 |
+| `nearby` | blisko Ciebie | akcja jest w promieniu z profilu; w środku obszaru 3 punkty, na granicy 1,5 | 3 |
+| `skills` | pasuje do Twoich umiejętności | użytkownik ma co najmniej jedną z wymaganych umiejętności; punkty według tego, jaką ich część ma | 2 |
+| `known_organization` | znasz już tę organizację | użytkownik ma za sobą akcję tej organizacji | 1 |
+| `similar_events` | podobna do Twoich poprzednich akcji | użytkownik ma za sobą akcję tego rodzaju | 1 |
+
+- Punkty się sumują, a przy remisie pierwsza jest wcześniejsza akcja. Wagi i domyślny promień (30 km, gdy profil ma punkt bez promienia) są w `RECOMMENDATIONS` w `backend/config/settings.py`; waga 0 wyłącza kryterium.
+- Gdy akcja albo profil nie ma punktu na mapie, porównujemy miejscowość, a ta sama daje pełne 3 punkty. Punktu z profilu używamy tylko ze zgodą na lokalizację.
+- Akcja, którą użytkownik ma za sobą, to zakończona akcja z jego zatwierdzonym zgłoszeniem.
+- Akcji bez żadnego powodu nie ma na liście. Gdy nic nie pasuje, np. przy pustym profilu, lista zawiera wszystkie dostępne akcje od najbliższego terminu, z pustym `reasons`. Frontend może wtedy zatytułować je „Najbliższe akcje” i zachęcić do uzupełnienia profilu.
 
 ### Administracja
 

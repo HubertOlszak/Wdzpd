@@ -8,6 +8,9 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers
 
+from core.serializers import PointSerializer
+from dictionaries.serializers import CategorySerializer, SkillSerializer
+
 User = get_user_model()
 
 
@@ -51,9 +54,79 @@ class PasswordResetSerializer(BasePasswordResetSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Dane zalogowanego użytkownika. Profil wolontariusza dochodzi w osobnym zadaniu."""
+    """Konto i profil wolontariusza w odpowiedziach, także po zalogowaniu."""
+
+    # Tylko do odczytu, bo tego serializera używa też oryginalny widok z dj-rest-auth.
+    skills = SkillSerializer(many=True, read_only=True)
+    categories = CategorySerializer(many=True, read_only=True)
+    location = PointSerializer(
+        allow_null=True, read_only=True, help_text="Środek obszaru zainteresowania."
+    )
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name"]
-        read_only_fields = ["email"]
+        fields = [
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "city",
+            "location",
+            "search_radius_km",
+            "skills",
+            "categories",
+            "location_consent",
+            "is_staff",
+        ]
+        read_only_fields = fields
+        extra_kwargs = {
+            "is_staff": {"help_text": "Czy to administrator, np. żeby pokazać mu panel."}
+        }
+
+
+class UserUpdateSerializer(serializers.ModelSerializer):
+    """Pola, które zmienia użytkownik; słowniki przez id. Odpowiedź ma postać UserSerializer."""
+
+    location = PointSerializer(
+        allow_null=True,
+        required=False,
+        help_text="Środek obszaru zainteresowania. Wymaga `location_consent`, a zmiana "
+        "miejscowości bez nowego punktu usuwa stary.",
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            "first_name",
+            "last_name",
+            "city",
+            "location",
+            "search_radius_km",
+            "skills",
+            "categories",
+            "location_consent",
+        ]
+        extra_kwargs = {
+            "search_radius_km": {"min_value": 1},
+            "location_consent": {"help_text": "Wycofanie zgody (`false`) usuwa zapisany punkt."},
+        }
+
+    def validate(self, attrs):
+        if not attrs.get("location_consent", self.instance.location_consent):
+            if attrs.get("location") is not None:
+                raise serializers.ValidationError(
+                    {"location": ["Punkt na mapie wymaga zgody na użycie lokalizacji."]}
+                )
+            attrs["location"] = None
+        elif "location" not in attrs and self._moves_to_other_city(attrs):
+            # Stary punkt wskazywałby poprzednią okolicę, tak jak w akcjach.
+            attrs["location"] = None
+        return attrs
+
+    def _moves_to_other_city(self, attrs):
+        # Dopisanie miejscowości do samego punktu ani jej usunięcie nie zmienia okolicy.
+        old, new = self.instance.city, attrs.get("city")
+        return bool(old and new) and old != new
+
+    def to_representation(self, user):
+        return UserSerializer(user, context=self.context).data

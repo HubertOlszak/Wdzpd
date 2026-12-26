@@ -176,6 +176,8 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 
 - **Logowanie e-mailem.** Konto nie ma nazwy użytkownika, a adres e-mail jest unikalny bez względu na wielkość liter.
 - **Profil w koncie.** Umiejętności, zainteresowania i obszar są polami użytkownika, bez osobnej tabeli profilu.
+- **Punkt w profilu tylko za zgodą.** Bez `location_consent` nie da się go zapisać, a wycofanie zgody go usuwa. Miejscowość użytkownik wpisuje sam, więc zgody nie wymaga.
+- **Obszar zainteresowania to jedno miejsce.** Zmiana miejscowości na inną bez nowego punktu usuwa stary punkt, tak jak zmiana adresu akcji.
 - **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
 - **Blokada konta odcina dostęp, ale nie zmienia danych.** Zgłoszenia zostają na swoich miejscach, a organizacje bez zmian, także gdy zablokowany był ich jedynym organizatorem. Odblokowanie przywraca więc stan sprzed blokady, razem z rolą administratora.
 - **Administrator nie zmienia własnego konta**, więc zawsze zostaje co najmniej jeden. Kont superużytkowników (`is_superuser`, zakładane w konsoli) nie zmienia przez API nikt.
@@ -198,6 +200,10 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Limitu miejsc nie można obniżyć** poniżej liczby zatwierdzonych zgłoszeń.
 - **Akcja kończy się sama po terminie**, bez udziału organizatora. Sprawdza to co 5 minut zadanie okresowe.
 - **Blokada organizacji ukrywa jej akcje**, ale nie zmienia ich statusu, więc odblokowanie je przywraca.
+- **Polecamy tylko akcje, na które można się od razu zapisać:** z wolnym miejscem i pustą listą rezerwową, bo inaczej nowe zgłoszenie trafiłoby na jej koniec.
+- **Rekomendacja zawsze ma powód.** Akcja, do której nic nie pasuje, nie jest polecana. Gdy nie pasuje żadna albo profil jest pusty, użytkownik dostaje najbliższe akcje bez powodów, żeby strona główna nie była pusta.
+- **Akcja poza promieniem nie jest „blisko”**, ale może być polecona z innego powodu. Gdy brakuje punktu na mapie, porównujemy miejscowość.
+- **Wcześniejsza aktywność to zakończone akcje z zatwierdzonym zgłoszeniem.** Gdy będzie ATTENDANCE (#43), można liczyć tylko te, na których wolontariusz był.
 
 ## Gorące punkty, od których zależy logika
 

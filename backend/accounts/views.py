@@ -6,11 +6,16 @@ from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.client import OAuth2Client
 from dj_rest_auth.registration.serializers import SocialLoginSerializer
 from dj_rest_auth.registration.views import SocialLoginView
+from dj_rest_auth.views import UserDetailsView
 from django.conf import settings
-from django.contrib.auth import logout
-from drf_spectacular.utils import extend_schema, inline_serializer
+from django.contrib.auth import get_user_model, logout
+from django.db import transaction
+from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
+
+from .serializers import UserSerializer, UserUpdateSerializer
 
 
 class GoogleLoginSerializer(SocialLoginSerializer):
@@ -79,3 +84,26 @@ class GoogleLoginView(SocialLoginView):
         # allauth przy logowaniu przez Google zakłada też sesję Django. API działa na JWT,
         # a sesja przetrwałaby wylogowanie, więc ją kończymy.
         logout(self.request._request)
+
+
+@extend_schema_view(
+    get=extend_schema(summary="Moje konto i profil wolontariusza"),
+    put=extend_schema(summary="Zmiana konta i profilu"),
+    patch=extend_schema(summary="Zmiana wybranych pól konta i profilu"),
+)
+@extend_schema(responses=UserSerializer)
+class UserView(UserDetailsView):
+    """Umiejętności i rodzaje wolontariatu wysyłamy jako listy id, a wracają z nazwami.
+    Punkt na mapie można zapisać tylko ze zgodą na użycie lokalizacji."""
+
+    serializer_class = UserUpdateSerializer
+
+    def get_object(self):
+        if self.request.method in SAFE_METHODS:
+            return self.request.user
+        # Z blokadą wiersza, żeby równoczesna zmiana nie przywróciła punktu po wycofaniu zgody.
+        return get_user_model().objects.select_for_update().get(pk=self.request.user.pk)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
