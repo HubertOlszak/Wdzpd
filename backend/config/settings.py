@@ -233,6 +233,8 @@ REST_AUTH = {
     "OLD_PASSWORD_FIELD_ENABLED": True,
     "REGISTER_SERIALIZER": "accounts.serializers.RegisterSerializer",
     "PASSWORD_RESET_SERIALIZER": "accounts.serializers.PasswordResetSerializer",
+    "PASSWORD_RESET_CONFIRM_SERIALIZER": "accounts.serializers.PasswordResetConfirmSerializer",
+    "PASSWORD_CHANGE_SERIALIZER": "accounts.serializers.PasswordChangeSerializer",
     "USER_DETAILS_SERIALIZER": "accounts.serializers.UserSerializer",
 }
 
@@ -241,6 +243,8 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    # Token pamięta skrót zapisanego hasła, więc po zmianie hasła nie działa żaden starszy.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 SPECTACULAR_SETTINGS = {

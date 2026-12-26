@@ -1,4 +1,4 @@
-"""Decyzje administratora o kontach: blokada i rola administratora.
+"""Reguły kont: hasło oraz decyzje administratora, czyli blokada i rola administratora.
 
 Administrator nie zmienia własnego konta, więc zawsze zostaje co najmniej jeden. Każda decyzja
 blokuje do końca transakcji wiersze obu kont, dlatego dwóch administratorów nie odbierze sobie
@@ -46,6 +46,18 @@ def _revoke_refresh_tokens(user):
     BlacklistedToken.objects.bulk_create(
         [BlacklistedToken(token=token) for token in tokens], ignore_conflicts=True
     )
+
+
+@transaction.atomic
+def set_password(user, password):
+    """Zapisuje nowe hasło i kończy wszystkie sesje konta; `None` wyłącza logowanie hasłem.
+
+    Access tokeny i tokeny wydane równocześnie ze zmianą odrzuca `CHECK_REVOKE_TOKEN`.
+    """
+    user.set_password(password)
+    # Tylko hasło, żeby zapis nie cofnął równoczesnej blokady konta ani zmiany roli.
+    user.save(update_fields=["password"])
+    _revoke_refresh_tokens(user)
 
 
 @transaction.atomic

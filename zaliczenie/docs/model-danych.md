@@ -180,6 +180,7 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 - **Obszar zainteresowania to jedno miejsce.** Zmiana miejscowości na inną bez nowego punktu usuwa stary punkt, tak jak zmiana adresu akcji.
 - **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
 - **Blokada konta odcina dostęp, ale nie zmienia danych.** Zgłoszenia zostają na swoich miejscach, a organizacje bez zmian, także gdy zablokowany był ich jedynym organizatorem. Odblokowanie przywraca więc stan sprzed blokady, razem z rolą administratora.
+- **Nowe hasło kończy sesje.** Reset i zmiana hasła unieważniają wszystkie tokeny konta; przy zmianie zalogowana zostaje tylko bieżąca przeglądarka.
 - **Administrator nie zmienia własnego konta**, więc zawsze zostaje co najmniej jeden. Kont superużytkowników (`is_superuser`, zakładane w konsoli) nie zmienia przez API nikt.
 - **Używanej pozycji słownika nie można usunąć**, bo zniknęłaby z profili i akcji. Można zmienić jej nazwę.
 - **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.

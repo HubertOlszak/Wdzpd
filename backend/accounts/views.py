@@ -4,12 +4,16 @@ from urllib.parse import urlencode
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.client import OAuth2Client
+from dj_rest_auth.jwt_auth import set_jwt_cookies
 from dj_rest_auth.registration.serializers import SocialLoginSerializer
 from dj_rest_auth.registration.views import SocialLoginView
+from dj_rest_auth.utils import jwt_encode
+from dj_rest_auth.views import PasswordChangeView as BasePasswordChangeView
 from dj_rest_auth.views import UserDetailsView
 from django.conf import settings
 from django.contrib.auth import get_user_model, logout
 from django.db import transaction
+from drf_spectacular.contrib.rest_auth import RestAuthDetailSerializer
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import SAFE_METHODS
@@ -107,3 +111,17 @@ class UserView(UserDetailsView):
     @transaction.atomic
     def update(self, request, *args, **kwargs):
         return super().update(request, *args, **kwargs)
+
+
+class PasswordChangeView(BasePasswordChangeView):
+    @extend_schema(
+        summary="Zmiana hasła; wylogowuje pozostałe sesje",
+        responses=RestAuthDetailSerializer,
+    )
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        # Stare tokeny już nie działają, więc bieżąca sesja dostaje nowe. Sesja z panelu admina
+        # (bez tokenu) trwa dalej sama.
+        if request.auth:
+            set_jwt_cookies(response, *jwt_encode(request.user))
+        return response

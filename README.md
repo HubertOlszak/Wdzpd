@@ -187,6 +187,9 @@ Konta obsługuje django-allauth, wystawiony w API przez dj-rest-auth, a tokeny J
 2. Aktywacja: w Mailpit jest link `http://localhost:8080/aktywacja/<klucz>`. Klucz, czyli ostatnią część linku, wysyłamy do `POST /api/v1/auth/registration/verify-email/`. Przed aktywacją konto nie może się zalogować.
 3. Logowanie: `POST /api/v1/auth/login/`. Backend ustawia ciasteczka HttpOnly `access` (token na 15 minut) i `refresh` (na 7 dni, wysyłane tylko do `/api/v1/auth/`), więc kolejne zapytania z tej przeglądarki są już zalogowane.
 4. Reset hasła: `POST /api/v1/auth/password/reset/`, w Mailpit link `http://localhost:8080/nowe-haslo/<uid>/<token>`, a uid, token i nowe hasło idą do `POST /api/v1/auth/password/reset/confirm/`.
+5. Zmiana hasła po zalogowaniu: `POST /api/v1/auth/password/change/` ze starym hasłem (`old_password`) i nowym podanym dwa razy.
+
+Reset i zmiana hasła wylogowują konto wszędzie: wydane wcześniej tokeny, także `access`, od razu przestają działać. Przy zmianie hasła bieżąca przeglądarka dostaje nowe ciasteczka i zostaje zalogowana. Hasło ustawione w panelu admina Django działa tak samo jak reset. W kodzie nowe hasło zapisujemy tylko przez `set_password` z `backend/accounts/services.py`.
 
 Konto założone przez `createsuperuser` ma od razu potwierdzony adres, więc loguje się także przez API.
 

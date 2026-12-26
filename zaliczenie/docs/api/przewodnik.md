@@ -119,11 +119,17 @@ sequenceDiagram
 
 `POST /api/v1/auth/logout/` usuwa oba ciasteczka i unieważnia token `refresh`. Gdy tego tokenu nie ma albo jest już unieważniony, odpowiedź to 401, ale ciasteczka i tak znikają, więc użytkownik jest wylogowany.
 
-### Reset hasła
+### Reset i zmiana hasła
+
+Gdy użytkownik nie pamięta hasła:
 
 1. `POST /api/v1/auth/password/reset/` z polem `email`. Odpowiedź 200 przychodzi także dla nieznanego adresu, żeby nie zdradzać, kto ma konto.
 2. Link z e-maila prowadzi do `…/nowe-haslo/<uid>/<token>`.
 3. `POST /api/v1/auth/password/reset/confirm/` z polami `uid`, `token`, `new_password1` i `new_password2`. Link działa raz.
+
+Zalogowany użytkownik zmienia hasło przez `POST /api/v1/auth/password/change/` z polami `old_password`, `new_password1` i `new_password2`.
+
+Nowe hasło kończy wszystkie sesje konta: wcześniejsze tokeny `access` i `refresh` od razu dają 401. Po zmianie hasła odpowiedź ustawia nowe ciasteczka, więc bieżąca przeglądarka zostaje zalogowana. Klient z tokenem w nagłówku musi zalogować się ponownie, tak jak każdy po resecie.
 
 ## Logowanie przez Google
 

@@ -2,7 +2,7 @@ from django.urls import include, path, re_path
 from rest_framework.routers import SimpleRouter
 
 from .admin_views import AdminUserViewSet
-from .views import GoogleLoginView, UserView
+from .views import GoogleLoginView, PasswordChangeView, UserView
 
 router = SimpleRouter()
 router.register("users", AdminUserViewSet)
@@ -10,8 +10,9 @@ router.register("users", AdminUserViewSet)
 # Logowanie, wylogowanie, tokeny, reset i zmiana hasła, dane użytkownika.
 # Rejestracja z aktywacją kluczem z e-maila. Logowanie i rejestracja kontem Google.
 urlpatterns = [
-    # Przed adresami biblioteki, bo zastępuje jej widok; ukośnik na końcu jest tam opcjonalny.
+    # Przed adresami biblioteki, bo zastępują jej widoki; ukośnik na końcu jest tam opcjonalny.
     re_path(r"^auth/user/?$", UserView.as_view(), name="rest_user_details"),
+    re_path(r"^auth/password/change/?$", PasswordChangeView.as_view(), name="rest_password_change"),
     path("auth/", include("dj_rest_auth.urls")),
     path("auth/registration/", include("dj_rest_auth.registration.urls")),
     path("auth/google/", GoogleLoginView.as_view(), name="google_login"),

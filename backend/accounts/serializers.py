@@ -2,14 +2,21 @@
 
 from allauth.account.utils import user_pk_to_url_str
 from dj_rest_auth.registration.serializers import RegisterSerializer as BaseRegisterSerializer
+from dj_rest_auth.serializers import PasswordChangeSerializer as BasePasswordChangeSerializer
+from dj_rest_auth.serializers import (
+    PasswordResetConfirmSerializer as BasePasswordResetConfirmSerializer,
+)
 from dj_rest_auth.serializers import PasswordResetSerializer as BasePasswordResetSerializer
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import SetPasswordForm as BaseSetPasswordForm
 from django.utils import timezone
 from rest_framework import serializers
 
 from core.serializers import PointSerializer
 from dictionaries.serializers import CategorySerializer, SkillSerializer
+
+from . import services
 
 User = get_user_model()
 
@@ -51,6 +58,20 @@ class PasswordResetSerializer(BasePasswordResetSerializer):
 
     def get_email_options(self):
         return {"url_generator": frontend_password_reset_url}
+
+
+class SetPasswordForm(BaseSetPasswordForm):
+    def save(self, commit=True):
+        services.set_password(self.user, self.cleaned_data["new_password1"])
+        return self.user
+
+
+class PasswordResetConfirmSerializer(BasePasswordResetConfirmSerializer):
+    set_password_form_class = SetPasswordForm
+
+
+class PasswordChangeSerializer(BasePasswordChangeSerializer):
+    set_password_form_class = SetPasswordForm
 
 
 class UserSerializer(serializers.ModelSerializer):
