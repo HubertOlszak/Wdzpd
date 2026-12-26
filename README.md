@@ -159,6 +159,21 @@ Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://conso
 
 Bez frontendu da się to sprawdzić w przeglądarce: otwórz `authorization_url`, zaloguj się w Google, skopiuj `code` z adresu, na który wróciła przeglądarka (z `%2F` zamienionym na `/`), i wyślij go w Swagger UI do `POST /api/v1/auth/google/`. Kod działa raz i tylko kilka minut.
 
+### Profil wolontariusza
+
+Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmienia wysłane pola. Te same dane są w polu `user` w odpowiedzi na logowanie.
+
+| Pole | W żądaniu | W odpowiedzi |
+|---|---|---|
+| `first_name`, `last_name`, `city` | tekst, może być pusty | tekst |
+| `skills`, `categories` (interesujące rodzaje wolontariatu) | lista id z `GET /api/v1/skills/` i `GET /api/v1/categories/`; zastępuje poprzednią | lista z id i nazwami |
+| `location`, `search_radius_km` | środek obszaru zainteresowania, np. `{"lat": 51.207, "lng": 16.161}`, i promień w km, co najmniej 1; oba mogą być `null` | tak samo |
+| `location_consent` | zgoda na użycie lokalizacji | tak samo |
+
+- Punkt można zapisać tylko ze zgodą, wyrażoną wcześniej albo w tym samym żądaniu; bez niej jest 400. Wycofanie zgody usuwa punkt. Miejscowość i promień nie wymagają zgody.
+- Zmiana miejscowości na inną bez nowego punktu usuwa stary, bo wskazywałby poprzednią okolicę. Dopisanie miejscowości do samego punktu go nie rusza.
+- Adresu e-mail tu nie zmienimy.
+
 ### Organizacje
 
 Endpointy są pod `/api/v1/organizations/`, w Swagger UI w grupie „organizacje”.

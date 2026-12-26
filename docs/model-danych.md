@@ -176,6 +176,8 @@ Rekomendacje (#22) i statystyki (#54) nie mają własnych tabel: liczą wyniki z
 
 - **Logowanie e-mailem.** Konto nie ma nazwy użytkownika, a adres e-mail jest unikalny bez względu na wielkość liter.
 - **Profil w koncie.** Umiejętności, zainteresowania i obszar są polami użytkownika, bez osobnej tabeli profilu.
+- **Punkt w profilu tylko za zgodą.** Bez `location_consent` nie da się go zapisać, a wycofanie zgody go usuwa. Miejscowość użytkownik wpisuje sam, więc zgody nie wymaga.
+- **Obszar zainteresowania to jedno miejsce.** Zmiana miejscowości na inną bez nowego punktu usuwa stary punkt, tak jak zmiana adresu akcji.
 - **Administrator to `is_staff`**, a blokada konta to `is_active = false`. Aktywację adresu e-mail obsłuży biblioteka kont (#11, #13).
 - **Blokada organizacji jest osobno od statusu.** Odblokowanie przywraca stan sprzed blokady.
 - **Odrzucona organizacja może się poprawić.** Po zmianie profilu przez organizatora wraca do statusu `pending`, bez zakładania nowej.

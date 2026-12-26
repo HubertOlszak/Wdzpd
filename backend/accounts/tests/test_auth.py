@@ -157,6 +157,12 @@ def test_login_sets_http_only_cookies(api, member):
         "email": "ola@example.com",
         "first_name": "",
         "last_name": "",
+        "city": "",
+        "location": None,
+        "search_radius_km": None,
+        "skills": [],
+        "categories": [],
+        "location_consent": False,
     }
 
 

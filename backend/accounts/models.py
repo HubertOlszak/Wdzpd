@@ -76,3 +76,6 @@ class User(AbstractUser):
     def clean(self):
         super().clean()
         self.email = self.email.strip().lower()
+        # Bez zgody nie przechowujemy punktu, także gdy wycofuje ją administrator w panelu.
+        if not self.location_consent:
+            self.location = None

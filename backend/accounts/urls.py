@@ -1,10 +1,12 @@
-from django.urls import include, path
+from django.urls import include, path, re_path
 
-from .views import GoogleLoginView
+from .views import GoogleLoginView, UserView
 
 # Logowanie, wylogowanie, tokeny, reset i zmiana hasła, dane użytkownika.
 # Rejestracja z aktywacją kluczem z e-maila. Logowanie i rejestracja kontem Google.
 urlpatterns = [
+    # Przed adresami biblioteki, bo zastępuje jej widok; ukośnik na końcu jest tam opcjonalny.
+    re_path(r"^auth/user/?$", UserView.as_view(), name="rest_user_details"),
     path("auth/", include("dj_rest_auth.urls")),
     path("auth/registration/", include("dj_rest_auth.registration.urls")),
     path("auth/google/", GoogleLoginView.as_view(), name="google_login"),
