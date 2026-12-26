@@ -1,5 +1,6 @@
-# Obraz deweloperski. Wariant produkcyjny dochodzi z wdrożeniem (issue #10).
-FROM python:3.12-slim-trixie
+# Trzy etapy: wspólna podstawa, obraz produkcyjny i obraz deweloperski. Ostatni jest domyślny,
+# więc bez `--target` (lokalnie i w CI) powstaje deweloperski.
+FROM python:3.12-slim-trixie AS base
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.29 /uv /usr/local/bin/uv
 
@@ -17,8 +18,24 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
+EXPOSE 8000
+
+
+FROM base AS production
+RUN uv sync --locked --no-dev --compile-bytecode
+COPY . .
+# Ustawienia wymagają tych zmiennych, ale collectstatic ich nie używa i w obrazie nie zostają.
+RUN DJANGO_SECRET_KEY=- POSTGRES_DB=- POSTGRES_USER=- POSTGRES_PASSWORD=- \
+    python manage.py collectstatic --noinput
+# Zapisywać można tylko w media/. Nowy wolumen przejmuje właściciela tego katalogu.
+RUN useradd --no-create-home --uid 10001 app \
+    && install -d -o app -g app media media/organizations media/organizations/logos
+USER app
+# Ustawienia serwera są w gunicorn.conf.py.
+CMD ["gunicorn"]
+
+
+FROM base AS development
 RUN uv sync --locked
 COPY . .
-
-EXPOSE 8000
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

@@ -1,8 +1,8 @@
 # ADR-009: Wdrożenie w Docker Compose na VPS, CI w GitHub Actions
 
-- **Status:** Proponowana
+- **Status:** Zaakceptowana (2026-12-26)
 - **Data:** 2026-11-20
-- **Autorzy:** Maciej Bułhak (propozycja do dyskusji w zespole)
+- **Autorzy:** Maciej Bułhak
 
 ---
 
@@ -52,6 +52,10 @@ Serwer np. z kredytów dla studentów (GitHub Student Developer Pack).
 
 **Wybieramy VPS z Docker Compose (kontenery: `frontend` z nginx, `backend`, `worker` i `beat` z Celery, `redis`, `db` z PostGIS, `caddy`) oraz CI w GitHub Actions z obrazami w GitHub Container Registry.**
 
+Wybrane usługi (oferty sprawdzone 2026-12-26):
+- serwer: maszyna wirtualna x86 z 4 GB pamięci, opłacana z kredytu Azure for Students. Używamy jej jak zwykłego VPS-a, bez innych usług Azure;
+- domena: Name.com z GitHub Student Developer Pack, darmowa przez rok.
+
 Potok CI dla każdego pull requesta:
 - backend: Ruff (lint i formatowanie), testy jednostkowe i integracyjne w pytest-django na bazie PostGIS uruchomionej jako usługa w GitHub Actions;
 - frontend: ESLint, sprawdzenie typów, testy (Vitest), budowanie aplikacji i Storybooka;
@@ -65,6 +69,8 @@ Po scaleniu do `main`: budowanie obrazów, publikacja w GHCR i wdrożenie na ser
 
 Lokalnie i tak uruchamiamy system przez docker-compose, więc wdrożenie tego samego pliku na serwerze to najkrótsza droga do spełnienia 3.10 i do prezentacji na PPSI2. PaaS oszczędza administrację, ale darmowe plany usypiają aplikację i różnie wspierają PostGIS. Azure daje zarządzaną bazę, ale to dużo konfiguracji i ryzyko wyczerpania kredytu.
 
+Sam serwer w Azure for Students nie wymaga karty, a gdy kredyt się skończy, Azure wyłącza maszynę, zamiast naliczać opłaty. Darmowy serwer z wystarczającą pamięcią w Oracle Cloud jest tylko na ARM, a obraz `postgis/postgis` działa wyłącznie na x86. DigitalOcean nie ma już w GitHub Student Developer Pack.
+
 ---
 
 ## 5. Konsekwencje
@@ -74,9 +80,11 @@ Lokalnie i tak uruchamiamy system przez docker-compose, więc wdrożenie tego sa
 - Każdy pull request jest sprawdzony testami i linterem przed scaleniem.
 
 ### Negatywne
+- Kredyt wystarcza na kilka tygodni ciągłej pracy, więc po zaliczeniach serwer wyłączamy albo przenosimy. Domena po roku jest płatna, dlatego automatyczne odnawianie ma być wyłączone.
 - Ktoś musi utrzymywać serwer. Mitygacja: przypisana rola devopsa (PPSI2 rozlicza z wdrożenia osobę o tej roli, a bez niej cały zespół).
 
 ### Neutralne (zadania)
 - Ochrona gałęzi `main`: scalanie tylko przez pull request z zielonym CI (checklista startu projektu z WDZPD).
 - Kopie: nocny `pg_dump` i kopia wolumenu z PDF poza serwer; procedura odtworzenia w dokumentacji technicznej.
-- Do sprawdzenia przed decyzją: aktualne warunki ofert studenckich (VPS, domena) i dostawcy SMTP ([ADR-007](007-zadania-w-tle-celery-redis.md)).
+- Jeśli domena z Name.com nie będzie gotowa na czas, tymczasowo używamy darmowej subdomeny `dedyn.io` (deSEC). Zmiana domeny to nowa wartość `DOMAIN` w `.env` na serwerze, nowe rekordy DNS i nowy adres przekierowania w Google.
+- Dostawca SMTP: [ADR-007](007-zadania-w-tle-celery-redis.md).

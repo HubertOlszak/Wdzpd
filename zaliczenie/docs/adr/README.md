@@ -12,9 +12,9 @@ ADR ze statusem **Proponowana** jest propozycją do omówienia w zespole. Po akc
 | [ADR-004](004-baza-postgresql-postgis.md) | PostgreSQL z PostGIS jako baza danych | Zaakceptowana |
 | [ADR-005](005-uwierzytelnianie-jwt-i-google.md) | Uwierzytelnianie: krótki JWT z refresh tokenem i logowanie przez Google (OIDC) | Zaakceptowana |
 | [ADR-006](006-mapa-leaflet-osm.md) | Mapa w Leaflet z kafelkami OpenStreetMap, geokodowanie przez Nominatim | Zaakceptowana |
-| [ADR-007](007-zadania-w-tle-celery-redis.md) | Zadania w tle w Celery z Redisem, powiadomienia w aplikacji i e-mailem | Proponowana |
+| [ADR-007](007-zadania-w-tle-celery-redis.md) | Zadania w tle w Celery z Redisem, powiadomienia w aplikacji i e-mailem | Zaakceptowana |
 | [ADR-008](008-pdf-potwierdzen-weasyprint.md) | Potwierdzenia udziału jako PDF generowany przez WeasyPrint z szablonu HTML | Zaakceptowana |
-| [ADR-009](009-wdrozenie-docker-compose-i-ci.md) | Wdrożenie w Docker Compose na VPS, CI w GitHub Actions | Proponowana |
+| [ADR-009](009-wdrozenie-docker-compose-i-ci.md) | Wdrożenie w Docker Compose na VPS, CI w GitHub Actions | Zaakceptowana |
 | [ADR-010](010-dokumentacja-docusaurus.md) | Dokumentacja projektu w Docusaurusie na GitHub Pages | Zaakceptowana |
 
 ## Zależności między decyzjami
