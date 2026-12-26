@@ -10,6 +10,14 @@ Projekt grupowy, wspólny dla trzech przedmiotów (Informatyka, semestr 5, Colle
 
 Wymagania prowadzących: [temat (PPSI2)](https://github.com/krzysztofrewak/cwup/blob/main/projects/ppsi2/2026.md#system-do-zarz%C4%85dzania-wolontariatem-i-akcjami-spo%C5%82ecznymi), [zasady PPSI2](https://github.com/krzysztofrewak/cwup/blob/main/projects/ppsi2.md), [zasady PIG](https://github.com/kamilpiech97/cwup-resources/blob/main/INF/2026-2027/s5/pig/zaliczenie-projektowe.md), [szablon WDZPD](https://github.com/collegiumwitelona/INF-s5-WDZPD-wprowadzenie-do-zarzadzania-projektami-deweloperskimi-template).
 
+## Działająca aplikacja
+
+| Adres | Co |
+|---|---|
+| <https://app.wolontariat.dev> | aplikacja |
+| <https://api.wolontariat.dev/docs> | dokumentacja API (Swagger UI) |
+| <https://api.wolontariat.dev/health> | stan backendu i połączenia z bazą |
+
 ## Uruchomienie lokalne
 
 Potrzebne są [Git](https://git-scm.com/) i [Docker Desktop](https://www.docker.com/products/docker-desktop/) (musi być włączony). Do pracy nad frontendem także [Node.js 24](https://nodejs.org/).
@@ -50,6 +58,8 @@ Pozostałe przydatne polecenia:
 ## Wdrożenie na serwer
 
 Na serwerze działa ten sam `docker-compose.yml` z nakładką `docker-compose.prod.yml` ([ADR-009](docs/adr/009-wdrozenie-docker-compose-i-ci.md)). Nakładka podmienia `runserver` na Gunicorna, wyłącza Mailpit i dodaje Caddy, który jako jedyny jest dostępny z internetu i sam pobiera certyfikaty HTTPS.
+
+`DOMENA` w tej sekcji to u nas `wolontariat.dev`.
 
 | Adres | Co |
 |---|---|
