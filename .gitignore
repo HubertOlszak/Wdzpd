@@ -12,3 +12,8 @@ dist/
 
 # Pliki wgrane lokalnie (logo organizacji, PDF-y)
 backend/media/
+
+# Strona dokumentacji; specyfikacja API powstaje przez `npm run openapi`
+zaliczenie/.docusaurus/
+zaliczenie/build/
+zaliczenie/openapi.yaml

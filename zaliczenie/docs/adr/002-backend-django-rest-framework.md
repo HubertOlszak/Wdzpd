@@ -1,8 +1,8 @@
 # ADR-002: Backend w Django z Django REST Framework
 
-- **Status:** Proponowana
+- **Status:** Zaakceptowana (2026-12-26)
 - **Data:** 2026-11-20
-- **Autorzy:** Maciej Bułhak (propozycja do dyskusji w zespole)
+- **Autorzy:** Maciej Bułhak, Hubert Olszak (przegląd)
 
 ---
 

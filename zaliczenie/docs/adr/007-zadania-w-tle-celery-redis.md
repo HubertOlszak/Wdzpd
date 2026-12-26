@@ -1,8 +1,8 @@
 # ADR-007: Zadania w tle w Celery z Redisem, powiadomienia w aplikacji i e-mailem
 
-- **Status:** Proponowana
+- **Status:** Zaakceptowana (2026-12-26)
 - **Data:** 2026-11-20
-- **Autorzy:** Maciej Bułhak (propozycja do dyskusji w zespole)
+- **Autorzy:** Maciej Bułhak
 
 ---
 
@@ -51,11 +51,15 @@
 
 **Wybieramy Celery z Redisem i Celery Beat. Powiadomienia w aplikacji zapisujemy w bazie, a frontend odpytuje o nieprzeczytane co 30–60 sekund. E-maile wysyłamy przez SMTP: lokalnie do Mailpit, na produkcji do dostawcy SMTP z darmowym limitem.**
 
+Wybrany dostawca (oferty sprawdzone 2026-12-26): Resend, za darmo 100 wiadomości dziennie i 3000 miesięcznie, wysyłane z naszej domeny ([ADR-009](009-wdrozenie-docker-compose-i-ci.md)).
+
 ---
 
 ## 4. Uzasadnienie
 
 Celery jest najlepiej udokumentowanym rozwiązaniem dla Django i daje wszystko, czego potrzebujemy: kolejkę, ponawianie i harmonogram. Dodatkowe usługi w docker-compose kosztują niewiele, bo worker i beat to ten sam obraz co backend. Django-Q2 oszczędza Redisa, ale ma mniejszą społeczność, a przy problemach liczy się dostępność przykładów. Odpytywanie o powiadomienia co kilkadziesiąt sekund wystarcza do powiadomień o zapisach i akcjach; połączenie na żywo (Server-Sent Events) można dodać później bez zmiany modelu danych.
+
+Resend ma w darmowym planie zwykły SMTP na porcie 587, którego Azure nie blokuje, i jasno opisane wymagania wobec nadawcy. Brevo pozwala wysłać 300 wiadomości dziennie, ale dopisuje do nich „Sent with Brevo”.
 
 ---
 
@@ -67,9 +71,10 @@ Celery jest najlepiej udokumentowanym rozwiązaniem dla Django i daje wszystko, 
 
 ### Negatywne
 - Powiadomienie w aplikacji pojawia się z opóźnieniem do minuty.
+- 100 wiadomości dziennie wystarcza do prezentacji i niewielkiego ruchu. Najwięcej zużyją powiadomienia o nowych akcjach, więc domyślnie lepiej wysyłać je zbiorczo, raz dziennie.
 - Więcej kontenerów do uruchomienia lokalnie i do obserwowania na serwerze.
 
 ### Neutralne (zadania)
 - W testach zadania wykonują się od razu, bez Redisa (`CELERY_TASK_ALWAYS_EAGER`).
-- Wybór dostawcy SMTP na produkcję przy wdrożeniu ([ADR-009](009-wdrozenie-docker-compose-i-ci.md)); dane logowania tylko w zmiennych środowiskowych.
+- Dane logowania do SMTP tylko w zmiennych środowiskowych (`EMAIL_*`), więc zmiana dostawcy nie wymaga zmian w kodzie.
 - Do ustalenia: z jakim wyprzedzeniem przypomnienie przed akcją (propozycja: 24 godziny) i jakie częstotliwości powiadomień o nowych akcjach (propozycja: od razu albo raz dziennie).
