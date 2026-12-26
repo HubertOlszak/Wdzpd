@@ -47,6 +47,48 @@ Pozostałe przydatne polecenia:
 | `docker compose down` | wyłącza wszystko, dane w bazie zostają |
 | `docker compose down -v` | wyłącza wszystko i **kasuje bazę** oraz kolejkę zadań |
 
+## Wdrożenie na serwer
+
+Na serwerze działa ten sam `docker-compose.yml` z nakładką `docker-compose.prod.yml` ([ADR-009](docs/adr/009-wdrozenie-docker-compose-i-ci.md)). Nakładka podmienia `runserver` na Gunicorna, wyłącza Mailpit i dodaje Caddy, który jako jedyny jest dostępny z internetu i sam pobiera certyfikaty HTTPS.
+
+| Adres | Co |
+|---|---|
+| `https://app.DOMENA` | aplikacja, razem z API pod `/api`, żeby ciasteczka logowania działały bez CORS |
+| `https://api.DOMENA` | backend: `/health`, dokumentacja API (`/docs`), panel admina (`/admin/`) |
+
+Potrzebne są: serwer x86 z Ubuntu i co najmniej 2 GB pamięci (obraz PostGIS nie ma wersji na ARM), otwarte porty 22, 80 i 443, [Docker](https://docs.docker.com/engine/install/ubuntu/) oraz rekordy DNS typu A dla `app` i `api` z adresem serwera.
+
+### Pierwsze uruchomienie
+
+```
+git clone https://github.com/HubertOlszak/Wdzpd.git
+cd Wdzpd
+cp .env.prod.example .env
+chmod 600 .env
+nano .env
+docker compose up -d --build --wait
+docker compose exec backend python manage.py createsuperuser
+```
+
+W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. Rekordy DNS muszą działać przed `docker compose up`, bo Caddy od razu prosi o certyfikaty. Panel admina jest publiczny i nie ma limitu prób logowania, więc hasło administratora musi być długie i losowe.
+
+### Nowa wersja
+
+```
+git pull
+docker compose up -d --build --wait
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+Migracje wykonują się same przy starcie backendu. Ostatnie polecenie wczytuje zmiany w `caddy/Caddyfile`, a gdy ich nie ma, nic nie robi.
+
+### Dobrze wiedzieć
+
+- Dane są w wolumenach Dockera: `db-data` (baza), `media` (wgrane pliki), `caddy-data` (certyfikaty) i `redis-data` (kolejka). `docker compose down` ich nie rusza, a `docker compose down -v` **kasuje wszystkie**.
+- Z `media/` publiczne są tylko loga organizacji. Inne pliki, np. PDF-y potwierdzeń, oddaje dopiero widok API, który sprawdza uprawnienia.
+- Błędy aplikacji są w `docker compose logs backend` i `docker compose logs worker`.
+- Próba na swoim komputerze: osobny klon repozytorium, w `.env` `DOMAIN=localhost`, a w Windows także `COMPOSE_PATH_SEPARATOR=:`. Aplikacja działa wtedy pod <https://app.localhost>, a przeglądarka ostrzega o certyfikacie, bo wystawił go lokalny Caddy.
+
 ## Praca nad kodem
 
 Zadania są na [tablicy projektu](https://github.com/users/Bulileusz/projects/1), z osobnym widokiem dla każdego sprintu. Nowe issue trzeba do niej dodać ręcznie: w issue po prawej stronie, Projects → Wdzpd.
@@ -155,7 +197,7 @@ Zasady kont:
 - jeśli konto e-mailowe z tym samym adresem już istnieje, logowanie przez Google loguje do niego i trwale je łączy. Gdy adres tego konta nie był potwierdzony, hasło zostaje skasowane, bo mógł je ustawić ktoś, kto założył konto na cudzy adres;
 - konta Google bez adresu potwierdzonego przez Google nie są przyjmowane, a zablokowane konta nie logują się wcale.
 
-Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://console.cloud.google.com/apis/credentials): typ „Aplikacja internetowa”, autoryzowane identyfikatory URI przekierowania `http://localhost:8080/logowanie/google` i `http://localhost:5173/logowanie/google` (produkcyjny dochodzi przy wdrożeniu). Dopóki aplikacja Google jest w trybie testowym, logować się mogą tylko konta dopisane jako użytkownicy testowi na ekranie zgody. Identyfikator i sekret klienta wpisujemy do `.env` jako `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`; sekretu nie commitujemy. Klient projektu już istnieje i ma go Maciej (devops): klucze do testów lokalnych przekazuje prywatnie, nie w repo ani w issue.
+Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://console.cloud.google.com/apis/credentials): typ „Aplikacja internetowa”, autoryzowane identyfikatory URI przekierowania `http://localhost:8080/logowanie/google` i `http://localhost:5173/logowanie/google`, a dla serwera `https://app.DOMENA/logowanie/google`. Dopóki aplikacja Google jest w trybie testowym, logować się mogą tylko konta dopisane jako użytkownicy testowi na ekranie zgody. Identyfikator i sekret klienta wpisujemy do `.env` jako `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`; sekretu nie commitujemy. Klient projektu już istnieje i ma go Maciej (devops): klucze do testów lokalnych przekazuje prywatnie, nie w repo ani w issue.
 
 Bez frontendu da się to sprawdzić w przeglądarce: otwórz `authorization_url`, zaloguj się w Google, skopiuj `code` z adresu, na który wróciła przeglądarka (z `%2F` zamienionym na `/`), i wyślij go w Swagger UI do `POST /api/v1/auth/google/`. Kod działa raz i tylko kilka minut.
 

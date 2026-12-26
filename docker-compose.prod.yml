@@ -1,0 +1,81 @@
+# Serwer: nakładka na docker-compose.yml. Obie wskazuje COMPOSE_FILE w `.env`, więc na serwerze
+# działają zwykłe polecenia `docker compose …` (README, „Wdrożenie na serwer”).
+
+x-service: &service
+  restart: unless-stopped
+  # Bez limitu logi z czasem zapełniłyby dysk.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+# Wspólne dla backendu, workera i beat. Kod jest w obrazie, a nie podłączony z dysku.
+x-production-backend: &backend
+  <<: *service
+  image: wdzpd-backend-prod
+  build:
+    context: ./backend
+    target: production
+  environment:
+    DJANGO_DEBUG: "false"
+    # localhost jest dla sprawdzania stanu wewnątrz kontenera.
+    DJANGO_ALLOWED_HOSTS: app.${DOMAIN},api.${DOMAIN},localhost
+    FRONTEND_URL: https://app.${DOMAIN}
+    CACHE_URL: redis://redis:6379/1
+    EMAIL_HOST: ${EMAIL_HOST}
+    EMAIL_PORT: ${EMAIL_PORT}
+  volumes: !override
+    - media:/app/media
+
+services:
+  # Jedyna usługa dostępna z internetu.
+  caddy:
+    <<: *service
+    image: caddy:2.11-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Ustaw DOMAIN w .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - media:/srv/media:ro
+      # Certyfikaty. Bez tego każde odtworzenie kontenera pobierałoby nowe, a Let's Encrypt ma limit.
+      - caddy-data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+
+  db:
+    <<: *service
+
+  redis:
+    <<: *service
+
+  backend:
+    <<: *backend
+    command: sh -c "python manage.py migrate && exec gunicorn"
+    ports: !reset []
+
+  worker:
+    <<: *backend
+
+  beat:
+    <<: *backend
+
+  frontend:
+    <<: *service
+    image: wdzpd-frontend-prod
+    ports: !reset []
+
+  # Na serwerze e-maile wysyła prawdziwy dostawca SMTP.
+  mailpit:
+    profiles: [lokalnie]
+
+volumes:
+  media:
+  caddy-data:
