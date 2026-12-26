@@ -12,7 +12,7 @@ Wymagania prowadzących: [temat (PPSI2)](https://github.com/krzysztofrewak/cwup/
 
 ## Uruchomienie lokalne
 
-Potrzebne są [Git](https://git-scm.com/) i [Docker Desktop](https://www.docker.com/products/docker-desktop/) (musi być włączony). Do pracy nad frontendem także [Node.js 24](https://nodejs.org/).
+Potrzebne są [Git](https://git-scm.com/) i [Docker Desktop](https://www.docker.com/products/docker-desktop/) (musi być włączony). Do pracy nad frontendem i stroną dokumentacji także [Node.js 24](https://nodejs.org/).
 
 ```
 git clone https://github.com/HubertOlszak/Wdzpd.git
@@ -297,8 +297,22 @@ Link do pliku w Figmie (z prawem podglądu i komentowania dla prowadzącego): [P
 
 ## Dokumentacja
 
+Całość, razem ze specyfikacją OpenAPI, jest na stronie <https://hubertolszak.github.io/Wdzpd/>. Strona powstaje w Docusaurusie z katalogu `zaliczenie/` i aktualizuje się po każdym scaleniu do `main`. Najważniejsze dokumenty:
+
 - [Założenia](zaliczenie/docs/za%C5%82o%C5%BCenia.md)
 - [Decyzje architektoniczne (ADR)](zaliczenie/docs/adr/README.md)
 - [Event storming](zaliczenie/docs/event-storming.md)
+- [Model danych](zaliczenie/docs/model-danych.md)
+- [Przewodnik po API](zaliczenie/docs/api/przewodnik.md)
 - [Plan pracy i sprinty](zaliczenie/docs/plan-pracy.md)
 - [Tablica projektu](https://github.com/users/Bulileusz/projects/1)
+
+Podgląd na swoim komputerze, w katalogu `zaliczenie/`, za pierwszym razem po `npm install`:
+
+| Polecenie | Co robi |
+|---|---|
+| `npm start` | podgląd pod <http://localhost:3000/Wdzpd/>, odświeża się po każdej zmianie |
+| `npm run openapi` | pobiera z backendu specyfikację API do podglądu; wymaga włączonego Docker Desktop |
+| `npm run build` | buduje stronę tak jak CI; martwy link kończy się błędem |
+
+Dokumenty to zwykły Markdown w `zaliczenie/docs/`. `prd.md`, `user-stories.md`, `definition-of-done.md` i pliki w katalogach `sprinty/` i `uzytkownik/` same trafiają do menu, a inne nowe dopisujemy w `zaliczenie/sidebars.js`.
