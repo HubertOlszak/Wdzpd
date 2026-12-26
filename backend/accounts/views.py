@@ -23,6 +23,7 @@ from rest_framework import generics, serializers, status
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from . import services
 from .export_serializers import UserExportSerializer
@@ -123,6 +124,9 @@ class UserView(UserDetailsView):
 
 
 class PasswordChangeView(BasePasswordChangeView):
+    # Według konta: zgadywać można tu tylko własne hasło, z dowolnego adresu.
+    throttle_classes = [ScopedRateThrottle]
+
     @extend_schema(
         summary="Zmiana hasła; wylogowuje pozostałe sesje",
         responses=RestAuthDetailSerializer,
@@ -161,8 +165,9 @@ class UserDeleteView(generics.GenericAPIView):
     wycofywane, a z historii, czyli z pozostałych zgłoszeń, znikają dane osobowe."""
 
     serializer_class = UserDeleteSerializer
-    # Hasła nie da się tu zgadywać szybciej niż przy logowaniu.
+    # Według konta, razem ze zmianą hasła: tu też zgadywać można tylko własne.
     throttle_scope = "dj_rest_auth"
+    throttle_classes = [ScopedRateThrottle]
 
     @extend_schema(
         summary="Usunięcie mojego konta, potwierdzone hasłem albo przez Google",

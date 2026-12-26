@@ -1,11 +1,13 @@
 """Rejestracja, aktywacja, logowanie JWT w ciasteczkach, wylogowanie i reset hasła (issue #13)."""
 
 import re
+from datetime import timedelta
 
 import pytest
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -271,6 +273,96 @@ def test_login_limit_is_per_client_behind_proxy(api, member, monkeypatch):
     assert [fail_from(f"10.0.0.{i}, 203.0.113.1") for i in range(4)] == [400, 400, 400, 429]
     # Limit jednej osoby nie blokuje innych.
     assert fail_from("203.0.113.2") == 400
+
+
+@pytest.fixture
+def limit(monkeypatch):
+    """Trzy zapytania na minutę."""
+    monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", {"dj_rest_auth": "3/min"})
+
+
+def backdated(token):
+    """Token sprzed minuty: zegar kontenera w Docker Desktop potrafi się cofnąć o ponad sekundę,
+    a token „z przyszłości” jest odrzucany."""
+    token.set_iat(at_time=timezone.now() - timedelta(minutes=1))
+    return str(token)
+
+
+def from_address(address, user=None, session=False):
+    """Klient spod podanego adresu; z `user` zalogowany tokenem albo sesją Django."""
+    client = APIClient(headers={"X-Forwarded-For": address})
+    if session:
+        client.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
+    elif user:
+        client.cookies["access"] = backdated(RefreshToken.for_user(user).access_token)
+    if user:
+        assert client.get(f"{AUTH}/user/").json()["id"] == user.pk
+    return client
+
+
+@pytest.mark.parametrize("session", [False, True], ids=["token", "sesja"])
+def test_login_limit_counts_address_of_logged_in_user_too(member, volunteer, limit, session):
+    statuses = [
+        login(client, password="inne-długie-hasło").status_code
+        for client in (
+            from_address("203.0.113.1"),
+            from_address("203.0.113.1", volunteer, session),
+            from_address("203.0.113.1", member, session),
+            from_address("203.0.113.1", volunteer, session),
+            from_address("203.0.113.1"),
+        )
+    ]
+
+    assert statuses == [400, 400, 400, 429, 429]
+    # Z innego adresu loguje się każdy, zalogowany wcześniej czy nie.
+    assert login(from_address("203.0.113.2", volunteer, session)).status_code == 200
+    assert login(from_address("203.0.113.2")).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("path", "data"),
+    [
+        ("login/", {"email": "ola@example.com", "password": "inne-długie-hasło"}),
+        ("registration/", {"email": "nowy@example.com"}),
+        ("password/reset/", {"email": "nikt@example.com"}),
+        ("password/reset/confirm/", {"uid": "1", "token": "zły"}),
+        ("google/", {}),
+    ],
+)
+def test_endpoints_for_any_account_share_limit_of_address(member, volunteer, limit, path, data):
+    client = from_address("203.0.113.1", volunteer)
+    for _ in range(3):
+        assert client.post(f"{AUTH}/{path}", data, format="json").status_code in (200, 400)
+
+    assert client.post(f"{AUTH}/{path}", data, format="json").status_code == 429
+    assert login(from_address("203.0.113.1")).status_code == 429
+
+
+@pytest.mark.parametrize("path", ["logout/", "password/change/", "user/delete/"])
+def test_endpoints_for_own_account_have_limit_of_account(member, volunteer, limit, path):
+    """Osoby z jednej sieci nie zabierają sobie nawzajem prób, a zmiana adresu ich nie dodaje."""
+    clients = [from_address(f"203.0.113.{number}", volunteer) for number in (1, 1, 2, 3)]
+    # Wylogowanie bez ciasteczka refresh daje 401, a pozostałe odrzucają puste dane.
+    statuses = [client.post(f"{AUTH}/{path}").status_code for client in clients]
+
+    assert statuses[-1] == 429 and 429 not in statuses[:-1]
+    other = from_address("203.0.113.1", member)
+    assert other.post(f"{AUTH}/{path}").status_code != 429
+    assert login(from_address("203.0.113.1")).status_code == 200
+
+
+def test_everyday_requests_do_not_use_login_limit(member, limit):
+    client = from_address("203.0.113.1", member)
+    for _ in range(4):
+        assert client.get(f"{AUTH}/user/").status_code == 200
+        assert client.get(f"{AUTH}/user/export/").status_code == 200
+        assert client.patch(f"{AUTH}/user/", {"city": "Legnica"}).status_code == 200
+        refresh = {"refresh": backdated(RefreshToken.for_user(member))}
+        response = from_address("203.0.113.1").post(f"{AUTH}/token/refresh/", refresh)
+        assert response.status_code == 200
+
+    statuses = [login(from_address("203.0.113.1")).status_code for _ in range(4)]
+    assert statuses == [200, 200, 200, 429]
 
 
 # Hasło

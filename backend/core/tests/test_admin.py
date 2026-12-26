@@ -2,7 +2,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.throttling import SimpleRateThrottle
 
-from accounts.admin import LoginThrottle
+from accounts.throttling import AddressThrottle
 
 pytestmark = pytest.mark.django_db
 
@@ -55,7 +55,7 @@ def log_in(client, password=PASSWORD, address="203.0.113.1"):
 def test_admin_login_attempts_are_limited(client, limit, monkeypatch):
     # Własny zegar, bo zegar kontenera w Docker Desktop potrafi się cofnąć o ponad sekundę.
     now = 1_000_000
-    monkeypatch.setattr(LoginThrottle, "timer", lambda self: now)
+    monkeypatch.setattr(AddressThrottle, "timer", lambda self: now)
     for _ in range(3):
         success, page = log_in(client, "inne-długie-hasło")
         assert not success and "Za dużo prób" not in page
@@ -84,6 +84,16 @@ def test_admin_login_and_api_share_limit(client, limit):
         assert response.status_code == 400
 
     assert not log_in(client)[0]
+
+
+def test_admin_login_limit_does_not_depend_on_session(client, limit, volunteer):
+    for _ in range(3):
+        log_in(client, "inne-długie-hasło")
+    client.force_login(volunteer, backend="django.contrib.auth.backends.ModelBackend")
+
+    success, page = log_in(client)
+    assert not success and "Za dużo prób" in page
+    assert log_in(client, address="203.0.113.2")[0]
 
 
 def test_opening_login_page_is_not_an_attempt(client, limit):

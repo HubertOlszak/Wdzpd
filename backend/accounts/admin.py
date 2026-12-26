@@ -7,25 +7,19 @@ from django.contrib.auth.forms import (
 )
 from django.contrib.gis import admin
 from django.core.exceptions import ValidationError
-from rest_framework.throttling import SimpleRateThrottle
 
 from . import services
 from .models import User
-
-
-class LoginThrottle(SimpleRateThrottle):
-    """Ten sam licznik co przy logowaniu przez API, więc panel nie daje dodatkowych prób."""
-
-    scope = "dj_rest_auth"
-
-    def get_cache_key(self, request, view):
-        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+from .throttling import AddressThrottle
 
 
 class LoginForm(AdminAuthenticationForm):
+    # Ten sam licznik co przy logowaniu przez API, więc panel nie daje dodatkowych prób.
+    throttle_scope = "dj_rest_auth"
+
     def clean(self):
         # Przed sprawdzeniem hasła: po przekroczeniu limitu nie działa też poprawne.
-        if not LoginThrottle().allow_request(self.request, view=None):
+        if not AddressThrottle().allow_request(self.request, view=self):
             raise ValidationError("Za dużo prób logowania. Spróbuj ponownie za minutę.")
         return super().clean()
 

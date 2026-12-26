@@ -184,7 +184,7 @@ REST_FRAMEWORK = {
     # Limit tylko dla widoków logowania i rejestracji (throttle_scope w dj-rest-auth),
     # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami. Obejmuje też
     # logowanie do panelu admina (accounts/admin.py).
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": ["accounts.throttling.AddressThrottle"],
     "DEFAULT_THROTTLE_RATES": {"dj_rest_auth": "30/min"},
     # Przed backendem stoi jedno proxy (nginx albo Caddy). Adres klienta to ostatni wpis
     # w X-Forwarded-For; wcześniejsze klient mógł dopisać sam, żeby obejść limit.
