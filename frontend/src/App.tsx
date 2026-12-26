@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router'
 
 import { fetchHealth, type Health } from './api/health'
+import { AccountPage, Activation } from './account/AccountPage'
+import styles from './account/Account.module.css'
 
 type BackendState = Health | 'checking' | 'unreachable'
 
@@ -12,6 +15,29 @@ const messages: Record<BackendState, string> = {
 }
 
 export function App() {
+  return (
+    <BrowserRouter>
+      <div className={styles.shell}>
+        <header>
+          <nav aria-label="Nawigacja główna">
+            <Link to="/" className={styles.brand}>Wdzpd</Link>
+            <NavLink to="/logowanie">Zaloguj się</NavLink>
+            <NavLink to="/rejestracja">Załóż konto</NavLink>
+          </nav>
+        </header>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/logowanie" element={<AccountPage key="login" mode="login" />} />
+          <Route path="/rejestracja" element={<AccountPage key="register" mode="register" />} />
+          <Route path="/aktywacja/:klucz" element={<Activation />} />
+          <Route path="*" element={<main><h1>Nie znaleziono strony</h1><Link to="/">Strona główna</Link></main>} />
+        </Routes>
+      </div>
+    </BrowserRouter>
+  )
+}
+
+function Home() {
   const [backend, setBackend] = useState<BackendState>('checking')
 
   useEffect(() => {
