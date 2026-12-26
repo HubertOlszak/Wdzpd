@@ -99,7 +99,7 @@ Adresy API budujemy przez `apiUrl()` z `frontend/src/api/client.ts`.
 
 ### Zadania w tle i e-maile
 
-To, co trwa albo może się nie udać za pierwszym razem (e-maile, PDF-y, powiadomienia), wykonuje Celery poza żądaniem HTTP ([ADR-007](docs/adr/007-zadania-w-tle-celery-redis.md)). W Docker Compose odpowiadają za to trzy usługi: `redis` trzyma kolejkę, `worker` wykonuje zadania, a `beat` dodaje do kolejki zadania okresowe.
+To, co trwa albo może się nie udać za pierwszym razem (e-maile, PDF-y, powiadomienia), wykonuje Celery poza żądaniem HTTP ([ADR-007](zaliczenie/docs/adr/007-zadania-w-tle-celery-redis.md)). W Docker Compose odpowiadają za to trzy usługi: `redis` trzyma kolejkę, `worker` wykonuje zadania, a `beat` dodaje do kolejki zadania okresowe.
 
 **E-maile** wysyłamy zwykłym `send_mail` z Django. Wiadomość sama trafia do kolejki po zatwierdzeniu transakcji, a gdy serwer pocztowy nie odpowiada, worker ponawia wysyłkę przez około 45 minut. Załączników nie obsługujemy, w wiadomości podajemy link do pliku.
 
@@ -129,7 +129,7 @@ def generate_certificate(certificate_id):
 
 ### Konta i logowanie
 
-Konta obsługuje django-allauth, wystawiony w API przez dj-rest-auth, a tokeny JWT daje simplejwt ([ADR-005](docs/adr/005-uwierzytelnianie-jwt-i-google.md)). Endpointy są pod `/api/v1/auth/`, w Swagger UI w grupie „auth”. Całą ścieżkę da się przejść w Swagger UI:
+Konta obsługuje django-allauth, wystawiony w API przez dj-rest-auth, a tokeny JWT daje simplejwt ([ADR-005](zaliczenie/docs/adr/005-uwierzytelnianie-jwt-i-google.md)). Endpointy są pod `/api/v1/auth/`, w Swagger UI w grupie „auth”. Całą ścieżkę da się przejść w Swagger UI:
 
 1. Rejestracja: `POST /api/v1/auth/registration/` z adresem e-mail, hasłem podanym dwa razy i `"terms_accepted": true`.
 2. Aktywacja: w Mailpit jest link `http://localhost:8080/aktywacja/<klucz>`. Klucz, czyli ostatnią część linku, wysyłamy do `POST /api/v1/auth/registration/verify-email/`. Przed aktywacją konto nie może się zalogować.
@@ -245,7 +245,7 @@ Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_
 
 ## Role
 
-Każda osoba ma jedną rolę główną i co najmniej jedną dodatkową. Zadania na kolejne sprinty: [plan pracy](docs/plan-pracy.md).
+Każda osoba ma jedną rolę główną i co najmniej jedną dodatkową. Zadania na kolejne sprinty: [plan pracy](zaliczenie/docs/plan-pracy.md).
 
 | Osoba | Rola główna | Role dodatkowe |
 |---|---|---|
@@ -289,7 +289,7 @@ Skąd taki podział:
 
 ## Stos technologiczny
 
-Propozycja w [ADR-ach](docs/adr/README.md), do zatwierdzenia przez zespół: Django z Django REST Framework, React z TypeScriptem, PostgreSQL z PostGIS, Celery z Redisem, Docker Compose.
+Propozycja w [ADR-ach](zaliczenie/docs/adr/README.md), do zatwierdzenia przez zespół: Django z Django REST Framework, React z TypeScriptem, PostgreSQL z PostGIS, Celery z Redisem, Docker Compose.
 
 ## Projekt interfejsu
 
@@ -297,8 +297,8 @@ Link do pliku w Figmie (z prawem podglądu i komentowania dla prowadzącego): [P
 
 ## Dokumentacja
 
-- [Założenia](docs/za%C5%82o%C5%BCenia.md)
-- [Decyzje architektoniczne (ADR)](docs/adr/README.md)
-- [Event storming](docs/event-storming.md)
-- [Plan pracy i sprinty](docs/plan-pracy.md)
+- [Założenia](zaliczenie/docs/za%C5%82o%C5%BCenia.md)
+- [Decyzje architektoniczne (ADR)](zaliczenie/docs/adr/README.md)
+- [Event storming](zaliczenie/docs/event-storming.md)
+- [Plan pracy i sprinty](zaliczenie/docs/plan-pracy.md)
 - [Tablica projektu](https://github.com/users/Bulileusz/projects/1)
