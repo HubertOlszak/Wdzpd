@@ -76,8 +76,12 @@ class UserSerializer(serializers.ModelSerializer):
             "skills",
             "categories",
             "location_consent",
+            "is_staff",
         ]
         read_only_fields = fields
+        extra_kwargs = {
+            "is_staff": {"help_text": "Czy to administrator, np. żeby pokazać mu panel."}
+        }
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):

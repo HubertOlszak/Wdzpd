@@ -169,6 +169,7 @@ Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmie
 | `skills`, `categories` (interesujące rodzaje wolontariatu) | lista id z `GET /api/v1/skills/` i `GET /api/v1/categories/`; zastępuje poprzednią | lista z id i nazwami |
 | `location`, `search_radius_km` | środek obszaru zainteresowania, np. `{"lat": 51.207, "lng": 16.161}`, i promień w km, co najmniej 1; oba mogą być `null` | tak samo |
 | `location_consent` | zgoda na użycie lokalizacji | tak samo |
+| `is_staff` | tylko do odczytu | `true` dla administratora, np. żeby pokazać mu panel |
 
 - Punkt można zapisać tylko ze zgodą, wyrażoną wcześniej albo w tym samym żądaniu; bez niej jest 400. Wycofanie zgody usuwa punkt. Miejscowość i promień nie wymagają zgody.
 - Zmiana miejscowości na inną bez nowego punktu usuwa stary, bo wskazywałby poprzednią okolicę. Dopisanie miejscowości do samego punktu go nie rusza.

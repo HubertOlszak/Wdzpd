@@ -20,6 +20,27 @@ def change(user, **data):
     return client_for(user).patch(URL, data, format="json")
 
 
+def change_during_update(user, data, **fields):
+    """Wysyła zmianę profilu, gdy inna transakcja zapisuje w koncie `fields`."""
+    responses = []
+
+    def send():
+        try:
+            responses.append(change(user, **data))
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=send)
+    with transaction.atomic():
+        User.objects.select_for_update().get()
+        thread.start()
+        thread.join(timeout=0.5)
+        assert thread.is_alive()
+        User.objects.update(**fields)
+    thread.join(timeout=10)
+    return responses[0]
+
+
 @pytest.fixture
 def located(volunteer):
     """Wolontariusz z obszarem wokół Legnicy i zgodą na lokalizację."""
@@ -54,6 +75,7 @@ def test_user_fills_profile(volunteer, method):
         "email": volunteer.email,
         "skills": [{"id": skill.pk, "name": "Prawo jazdy"}],
         "categories": [{"id": category.pk, "name": "Ekologia"}],
+        "is_staff": False,
     }
     assert client_for(User.objects.get()).get(URL).json() == response.json()
     assert User.objects.get().location == LEGNICA
@@ -90,10 +112,14 @@ def test_address_without_slash_works_too(volunteer):
 def test_other_fields_of_account_cannot_be_changed(volunteer):
     data = {"email": "inny@example.com", "is_staff": True, "is_superuser": True, "id": 0}
 
-    assert change(volunteer, **data).status_code == 200
+    assert change(volunteer, **data).json()["is_staff"] is False
     user = User.objects.get()
     assert (user.pk, user.email) == (volunteer.pk, "wolontariusz@example.com")
     assert not user.is_staff and not user.is_superuser
+
+
+def test_administrator_is_marked_in_account(administrator):
+    assert client_for(administrator).get(URL).json()["is_staff"] is True
 
 
 @pytest.mark.parametrize(
@@ -155,26 +181,21 @@ def test_withdrawing_consent_in_admin_panel_removes_point(located):
 @pytest.mark.django_db(transaction=True)
 def test_simultaneous_change_does_not_restore_point(located):
     """Zmiana czekająca na wycofanie zgody widzi już konto bez zgody."""
-    responses = []
+    response = change_during_update(
+        located, {"location": LEGNICA_JSON}, location_consent=False, location=None
+    )
 
-    def send_point():
-        try:
-            responses.append(change(located, location=LEGNICA_JSON))
-        finally:
-            connection.close()
-
-    thread = threading.Thread(target=send_point)
-    with transaction.atomic():
-        user = User.objects.select_for_update().get()
-        thread.start()
-        thread.join(timeout=0.5)
-        assert thread.is_alive()
-        user.location_consent, user.location = False, None
-        user.save()
-    thread.join(timeout=10)
-
-    assert responses[0].status_code == 400
+    assert response.status_code == 400
     assert User.objects.get().location is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_change_does_not_undo_administrator_decision(volunteer):
+    """Zapis profilu nie przywraca blokady ani roli sprzed decyzji administratora."""
+    change_during_update(volunteer, {"city": "Legnica"}, is_active=False, is_staff=True)
+
+    user = User.objects.get()
+    assert (user.city, user.is_active, user.is_staff) == ("Legnica", False, True)
 
 
 # Zmiana miejscowości

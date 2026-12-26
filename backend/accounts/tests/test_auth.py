@@ -163,6 +163,7 @@ def test_login_sets_http_only_cookies(api, member):
         "skills": [],
         "categories": [],
         "location_consent": False,
+        "is_staff": False,
     }
 
 
