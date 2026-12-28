@@ -50,7 +50,7 @@ Serwer np. z kredytów dla studentów (GitHub Student Developer Pack).
 
 ## 3. Decyzja
 
-**Wybieramy VPS z Docker Compose (kontenery: `frontend` z nginx, `backend`, `worker` i `beat` z Celery, `redis`, `db` z PostGIS, `caddy`) oraz CI w GitHub Actions z obrazami w GitHub Container Registry.**
+**Wybieramy VPS z Docker Compose (kontenery: `frontend` z nginx, `backend`, `worker` i `beat` z Celery, `redis`, `db` z PostGIS, `caddy`) oraz CI w GitHub Actions. Obrazy buduje serwer.**
 
 Wybrane usługi (oferty sprawdzone 2026-12-26):
 - serwer: maszyna wirtualna x86 z 4 GB pamięci, opłacana z kredytu Azure for Students. Używamy jej jak zwykłego VPS-a, bez innych usług Azure;
@@ -61,7 +61,13 @@ Potok CI dla każdego pull requesta:
 - frontend: ESLint, sprawdzenie typów, testy (Vitest), budowanie aplikacji i Storybooka;
 - testy E2E kluczowych scenariuszy (Playwright) na złożonym środowisku z docker-compose.
 
-Po scaleniu do `main`: budowanie obrazów, publikacja w GHCR i wdrożenie na serwer.
+Po scaleniu do `main` serwer sam pobiera najnowszy commit z zielonym CI, buduje obrazy i je uruchamia, a przy błędzie wraca do poprzedniej wersji. GitHub Actions tylko sprawdza z zewnątrz, czy nowa wersja działa.
+
+> **Zmiana (2026-12-28):** pierwotnie obrazy miały trafiać do GitHub Container Registry, a GitHub Actions miało wdrażać je przez SSH. Zmieniliśmy to, bo repozytorium jest na koncie osobistym, a wtedy tylko jego właściciel może:
+> - udostępnić paczki z GHCR, które na początku są prywatne;
+> - ograniczyć sekrety wdrożenia do gałęzi `main`. Bez tego klucz SSH do serwera mogłaby odczytać każda gałąź w repozytorium.
+>
+> Gdy serwer sam pobiera zmiany, sekrety w GitHubie i dodatkowy dostęp do serwera nie są potrzebne.
 
 ---
 
@@ -80,6 +86,7 @@ Sam serwer w Azure for Students nie wymaga karty, a gdy kredyt się skończy, Az
 - Każdy pull request jest sprawdzony testami i linterem przed scaleniem.
 
 ### Negatywne
+- Budowanie obrazów obciąża serwer, na którym działa aplikacja, a nowy commit serwer zauważa dopiero po maksymalnie 2 minutach.
 - Kredyt wystarcza na kilka tygodni ciągłej pracy, więc po zaliczeniach serwer wyłączamy albo przenosimy. Domena po roku jest płatna, dlatego automatyczne odnawianie ma być wyłączone.
 - Ktoś musi utrzymywać serwer. Mitygacja: przypisana rola devopsa (PPSI2 rozlicza z wdrożenia osobę o tej roli, a bez niej cały zespół).
 

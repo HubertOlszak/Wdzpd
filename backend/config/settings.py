@@ -12,6 +12,8 @@ env = environ.Env()
 
 # Bez wartości domyślnej: brak klucza ma zatrzymać start aplikacji.
 SECRET_KEY = env("DJANGO_SECRET_KEY")
+# Commit, z którego zbudowano obraz produkcyjny; lokalnie pusty.
+APP_VERSION = env("APP_VERSION", default="")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 

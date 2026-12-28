@@ -16,7 +16,7 @@ Wymagania prowadzących: [temat (PPSI2)](https://github.com/krzysztofrewak/cwup/
 |---|---|
 | <https://app.wolontariat.dev> | aplikacja |
 | <https://api.wolontariat.dev/docs> | dokumentacja API (Swagger UI) |
-| <https://api.wolontariat.dev/health> | stan backendu i połączenia z bazą |
+| <https://api.wolontariat.dev/health> | stan backendu i połączenia z bazą oraz commit, który działa na serwerze |
 
 ## Uruchomienie lokalne
 
@@ -84,13 +84,32 @@ W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. R
 
 ### Nowa wersja
 
+Po scaleniu do `main` nic nie trzeba robić. Serwer co 2 minuty sprawdza, czy na `main` jest nowszy commit z zielonym CI, i sam go wdraża (`deploy/deploy.sh`). Zwykle trwa to kilka minut od scalenia, z kilkusekundową przerwą w działaniu.
+
+Wynik widać w GitHub Actions, w przebiegu „Wdrożenie”: jest zielony, gdy `/health` pokazuje nowy commit, a czerwony, gdy się nie doczekał. GitHub nie ma dostępu do serwera ani żadnych jego sekretów.
+
+Przed migracjami skrypt zapisuje kopię bazy w `~/kopie` (zostaje 10 ostatnich). Gdy nowa wersja się nie zbuduje albo nie wstanie, wraca poprzednia, a jeśli były migracje, to także baza z tej kopii. Takiego commita serwer drugi raz nie próbuje: poprawkę wdroży po następnym scaleniu.
+
+Włączenie automatu, raz na serwerze, z konta z `sudo` (`wdrozenia` to użytkownik z dostępem do Dockera, w którego katalogu jest repozytorium):
+
 ```
-git pull
-docker compose up -d --build --wait
-docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+sudo -u wdrozenia git -C /home/wdrozenia/Wdzpd pull
+sudo cp /home/wdrozenia/Wdzpd/deploy/wdzpd-deploy.service /home/wdrozenia/Wdzpd/deploy/wdzpd-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wdzpd-deploy.timer
 ```
 
-Migracje wykonują się same przy starcie backendu. Ostatnie polecenie wczytuje zmiany w `caddy/Caddyfile`, a gdy ich nie ma, nic nie robi.
+### Wdrożenie ręczne
+
+Awaryjnie, na serwerze, w katalogu repozytorium jako `wdrozenia`:
+
+| Polecenie | Co robi |
+|---|---|
+| `deploy/deploy.sh` | od razu to samo co automat |
+| `deploy/deploy.sh COMMIT` | wdraża wskazany commit z `main` bez patrzenia na CI, np. ponownie po nieudanym wdrożeniu albo `origin/main`, gdy GitHub Actions nie działa |
+| `deploy/deploy.sh STARSZY_COMMIT` | wraca do starszej wersji; automat nie wdroży tej wycofanej, tylko dopiero następną. Baza zostaje bez zmian |
+
+Przebieg wdrożeń pokazuje `sudo journalctl -u wdzpd-deploy`, a automat zatrzymuje `sudo systemctl disable --now wdzpd-deploy.timer`.
 
 ### Dobrze wiedzieć
 

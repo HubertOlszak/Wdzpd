@@ -1,0 +1,41 @@
+name: Wdrożenie
+
+# Serwer sam pobiera main z zielonym CI (deploy/deploy.sh). Ten przebieg tylko patrzy z zewnątrz, czy /health
+# pokazuje nowy commit, więc nie potrzebuje sekretów ani dostępu do serwera. Czerwony: wdrożenie się nie udało.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  serwer:
+    # „push”, bo filtr gałęzi przepuszcza też PR z forka, w którym gałąź nazywa się main.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Nowszy commit przerywa czekanie na poprzedni, bo serwer wdraża tylko najnowszy.
+    concurrency:
+      group: wdrozenie
+      cancel-in-progress: true
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      HEALTH: https://api.wolontariat.dev/health
+    steps:
+      - name: Czekanie na nową wersję
+        run: |
+          wersja() { curl --silent --retry 3 --max-time 10 "$HEALTH" | jq --raw-output '.version // empty' 2>/dev/null || true; }
+
+          for _ in $(seq 60); do
+            [ "$(wersja)" = "$COMMIT" ] && break
+            sleep 15
+          done
+          # Serwer sprawdza jeszcze resztę usług i w razie błędu wraca do poprzedniej wersji.
+          [ "$(wersja)" = "$COMMIT" ] && sleep 240
+          if [ "$(wersja)" != "$COMMIT" ]; then
+            echo "::error::Na serwerze nie działa commit $COMMIT. Powód jest w logach na serwerze: journalctl -u wdzpd-deploy"
+            exit 1
+          fi
+          echo "Na serwerze działa $COMMIT."
