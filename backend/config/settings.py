@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "organizations",
     "events",
     "signups",
+    "recommendations",
 ]
 
 MIDDLEWARE = [
@@ -110,13 +111,19 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Tu `collectstatic` zbiera pliki panelu admina przy budowaniu obrazu produkcyjnego.
+STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Liczniki limitów logowania. Na serwerze backend działa w kilku procesach, więc są wspólne,
+# w Redisie. Bez CACHE_URL (lokalnie i w testach) wystarcza pamięć procesu.
+CACHES = {"default": env.cache_url("CACHE_URL", default="locmemcache://")}
 
 # Django oddaje e-maile do kolejki, a wysyła je worker przez EMAIL_TRANSPORT_BACKEND.
 EMAIL_BACKEND = "core.mail.QueuedEmailBackend"
 EMAIL_TRANSPORT_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-# Lokalnie Mailpit z Docker Compose; na serwerze SMTP dostawcy z loginem i TLS (issue #10).
+# Lokalnie Mailpit z Docker Compose; na serwerze SMTP dostawcy z loginem i TLS.
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
@@ -149,6 +156,19 @@ CELERY_BEAT_SCHEDULE = {
 # Strona frontendu, do której prowadzą linki z e-maili (aktywacja konta, nowe hasło).
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:8080").rstrip("/")
 
+# Rekomendacje akcji (issue #22). Waga to najwięcej punktów, jakie daje kryterium; 0 je wyłącza.
+RECOMMENDATIONS = {
+    "WEIGHTS": {
+        "interests": 3,
+        "nearby": 3,
+        "skills": 2,
+        "known_organization": 1,
+        "similar_events": 1,
+    },
+    # Gdy użytkownik wskazał punkt na mapie, ale nie podał promienia.
+    "DEFAULT_RADIUS_KM": 30,
+}
+
 REST_FRAMEWORK = {
     # JWT z ciasteczka albo z nagłówka Authorization (ADR-005). Sesja zostaje dla zalogowanych
     # w panelu admina, żeby mogli od razu używać Swagger UI.
@@ -162,9 +182,13 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Limit tylko dla widoków logowania i rejestracji (throttle_scope w dj-rest-auth),
-    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami.
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    # żeby utrudnić zgadywanie haseł i zalewanie skrzynek e-mailami. Obejmuje też
+    # logowanie do panelu admina (accounts/admin.py).
+    "DEFAULT_THROTTLE_CLASSES": ["accounts.throttling.AddressThrottle"],
     "DEFAULT_THROTTLE_RATES": {"dj_rest_auth": "30/min"},
+    # Przed backendem stoi jedno proxy (nginx albo Caddy). Adres klienta to ostatni wpis
+    # w X-Forwarded-For; wcześniejsze klient mógł dopisać sam, żeby obejść limit.
+    "NUM_PROXIES": 1,
 }
 
 # Konta w django-allauth, wystawione w API przez dj-rest-auth (ADR-005, sekcja 6).
@@ -210,6 +234,8 @@ REST_AUTH = {
     "OLD_PASSWORD_FIELD_ENABLED": True,
     "REGISTER_SERIALIZER": "accounts.serializers.RegisterSerializer",
     "PASSWORD_RESET_SERIALIZER": "accounts.serializers.PasswordResetSerializer",
+    "PASSWORD_RESET_CONFIRM_SERIALIZER": "accounts.serializers.PasswordResetConfirmSerializer",
+    "PASSWORD_CHANGE_SERIALIZER": "accounts.serializers.PasswordChangeSerializer",
     "USER_DETAILS_SERIALIZER": "accounts.serializers.UserSerializer",
 }
 
@@ -218,6 +244,8 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    # Token pamięta skrót zapisanego hasła, więc po zmianie hasła nie działa żaden starszy.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -235,5 +263,22 @@ SPECTACULAR_SETTINGS = {
         "OrganizationStatusEnum": "organizations.models.Organization.Status",
         "EventStatusEnum": "events.models.Event.Status",
         "SignupStatusEnum": "signups.models.Signup.Status",
+        "RecommendationReasonEnum": "recommendations.services.Reason",
     },
 }
+
+# Serwer: HTTPS obsługuje Caddy, który przekazuje zapytania do Gunicorna (docker-compose.prod.yml).
+if not DEBUG:
+    # Caddy zawsze ustawia ten nagłówek sam, więc klient nie może go podrobić.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Pliki panelu admina wystawia sama aplikacja; lokalnie robi to runserver.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    # Bez tego Django przy wyłączonym DEBUG nie zapisuje nigdzie błędów 500.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "root": {"handlers": ["console"]},
+    }

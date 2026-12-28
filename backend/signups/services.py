@@ -11,9 +11,10 @@ może być więcej niż miejsc: wybiera organizator. Awansowany też czeka na je
 
 Zgłoszenia zmieniamy tylko z zablokowanym wierszem ich akcji (`select_for_update`). Równoczesne
 zapisy, decyzje, wycofania i zmiany limitu czekają więc na siebie: zatwierdzonych nigdy nie jest
-więcej niż miejsc, a kolejność się nie miesza.
+więcej niż miejsc, a kolejność się nie miesza. Kto blokuje też konto, robi to przed akcją.
 """
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -57,8 +58,16 @@ def _lock_open_event(event_id):
     return event
 
 
+def _lock_volunteer(volunteer):
+    """Blokuje konto, żeby zapis nie minął się z jego usunięciem i nie zajął miejsca nikomu."""
+    accounts = get_user_model().objects.select_for_update().filter(is_active=True)
+    if not accounts.filter(pk=volunteer.pk).first():
+        raise Conflict("Konto jest usunięte albo zablokowane.")
+
+
 @transaction.atomic
 def sign_up(volunteer, event, accept_collisions=False):
+    _lock_volunteer(volunteer)
     event = _lock_open_event(event.pk)
     if event.signups.active().filter(volunteer=volunteer).exists():
         raise Conflict("Masz już zgłoszenie na tę akcję.")
@@ -100,6 +109,22 @@ def withdraw(signup):
         raise Conflict("To zgłoszenie jest już wycofane albo odrzucone.")
     _move(signup, Status.WITHDRAWN, Change.WITHDRAWN)
     refresh_waitlist(event)
+
+
+@transaction.atomic
+def withdraw_all(volunteer):
+    """Wycofuje zgłoszenia na nierozpoczęte akcje, gdy wolontariusz usuwa konto."""
+    active = Signup.objects.active().filter(volunteer=volunteer)
+    # Stała kolejność, żeby dwa równoczesne wywołania nie czekały na siebie nawzajem.
+    events = Event.objects.select_for_update().order_by("pk")
+    for event in events.filter(
+        pk__in=active.values("event"),
+        status=Event.Status.PUBLISHED,
+        starts_at__gt=timezone.now(),
+    ):
+        for signup in active.filter(event=event):
+            _move(signup, Status.WITHDRAWN, Change.WITHDRAWN)
+        refresh_waitlist(event)
 
 
 @transaction.atomic

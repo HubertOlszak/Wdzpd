@@ -1,0 +1,75 @@
+name: Dokumentacja
+
+# Buduje stronę przy każdym PR-ze (martwy link zatrzymuje budowanie), a po scaleniu publikuje ją na GitHub Pages.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Ręczne uruchomienie, np. zaraz po włączeniu GitHub Pages.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  strona:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      pages: ${{ steps.pages.outputs.wlaczone }}
+    defaults:
+      run:
+        working-directory: zaliczenie
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: zaliczenie/package-lock.json
+      - run: npm ci
+      # Specyfikacja powstaje z kodu backendu, więc strona zawsze opisuje aktualne API.
+      - name: Eksport specyfikacji OpenAPI
+        run: cp ../.env.example ../.env && npm run openapi
+      - name: Budowanie
+        run: npm run build
+
+      # Pages włącza właściciel repo. Dopóki tego nie zrobi, publikacja jest pomijana, a przebieg zostaje zielony.
+      - name: Czy GitHub Pages są włączone
+        id: pages
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          typ=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type) || typ=
+          if [ "$typ" = workflow ]; then
+            echo "wlaczone=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Strona nie została opublikowana. Włącz GitHub Pages: Settings, Pages, Source: GitHub Actions."
+          fi
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.wlaczone
+        with:
+          path: zaliczenie/build
+
+  publikacja:
+    needs: strona
+    if: needs.strona.outputs.pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publikacja.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publikacja

@@ -10,9 +10,17 @@ Projekt grupowy, wspólny dla trzech przedmiotów (Informatyka, semestr 5, Colle
 
 Wymagania prowadzących: [temat (PPSI2)](https://github.com/krzysztofrewak/cwup/blob/main/projects/ppsi2/2026.md#system-do-zarz%C4%85dzania-wolontariatem-i-akcjami-spo%C5%82ecznymi), [zasady PPSI2](https://github.com/krzysztofrewak/cwup/blob/main/projects/ppsi2.md), [zasady PIG](https://github.com/kamilpiech97/cwup-resources/blob/main/INF/2026-2027/s5/pig/zaliczenie-projektowe.md), [szablon WDZPD](https://github.com/collegiumwitelona/INF-s5-WDZPD-wprowadzenie-do-zarzadzania-projektami-deweloperskimi-template).
 
+## Działająca aplikacja
+
+| Adres | Co |
+|---|---|
+| <https://app.wolontariat.dev> | aplikacja |
+| <https://api.wolontariat.dev/docs> | dokumentacja API (Swagger UI) |
+| <https://api.wolontariat.dev/health> | stan backendu i połączenia z bazą |
+
 ## Uruchomienie lokalne
 
-Potrzebne są [Git](https://git-scm.com/) i [Docker Desktop](https://www.docker.com/products/docker-desktop/) (musi być włączony). Do pracy nad frontendem także [Node.js 24](https://nodejs.org/).
+Potrzebne są [Git](https://git-scm.com/) i [Docker Desktop](https://www.docker.com/products/docker-desktop/) (musi być włączony). Do pracy nad frontendem i stroną dokumentacji także [Node.js 24](https://nodejs.org/).
 
 ```
 git clone https://github.com/HubertOlszak/Wdzpd.git
@@ -46,6 +54,50 @@ Pozostałe przydatne polecenia:
 | `docker compose logs -f worker` | pokazuje logi zadań w tle |
 | `docker compose down` | wyłącza wszystko, dane w bazie zostają |
 | `docker compose down -v` | wyłącza wszystko i **kasuje bazę** oraz kolejkę zadań |
+
+## Wdrożenie na serwer
+
+Na serwerze działa ten sam `docker-compose.yml` z nakładką `docker-compose.prod.yml` ([ADR-009](zaliczenie/docs/adr/009-wdrozenie-docker-compose-i-ci.md)). Nakładka podmienia `runserver` na Gunicorna, wyłącza Mailpit i dodaje Caddy, który jako jedyny jest dostępny z internetu i sam pobiera certyfikaty HTTPS.
+
+`DOMENA` w tej sekcji to u nas `wolontariat.dev`.
+
+| Adres | Co |
+|---|---|
+| `https://app.DOMENA` | aplikacja, razem z API pod `/api`, żeby ciasteczka logowania działały bez CORS |
+| `https://api.DOMENA` | backend: `/health`, dokumentacja API (`/docs`), panel admina (`/admin/`) |
+
+Potrzebne są: serwer x86 z Ubuntu i co najmniej 2 GB pamięci (obraz PostGIS nie ma wersji na ARM), otwarte porty 22, 80 i 443, [Docker](https://docs.docker.com/engine/install/ubuntu/) oraz rekordy DNS typu A dla `app` i `api` z adresem serwera.
+
+### Pierwsze uruchomienie
+
+```
+git clone https://github.com/HubertOlszak/Wdzpd.git
+cd Wdzpd
+cp .env.prod.example .env
+chmod 600 .env
+nano .env
+docker compose up -d --build --wait
+docker compose exec backend python manage.py createsuperuser
+```
+
+W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. Rekordy DNS muszą działać przed `docker compose up`, bo Caddy od razu prosi o certyfikaty. Panel admina jest publiczny. Próby logowania do niego liczą się do tego samego limitu co logowanie przez API, 30 na minutę z jednego adresu, ale z wielu adresów da się próbować dalej, więc hasło administratora musi być długie i losowe.
+
+### Nowa wersja
+
+```
+git pull
+docker compose up -d --build --wait
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+Migracje wykonują się same przy starcie backendu. Ostatnie polecenie wczytuje zmiany w `caddy/Caddyfile`, a gdy ich nie ma, nic nie robi.
+
+### Dobrze wiedzieć
+
+- Dane są w wolumenach Dockera: `db-data` (baza), `media` (wgrane pliki), `caddy-data` (certyfikaty) i `redis-data` (kolejka). `docker compose down` ich nie rusza, a `docker compose down -v` **kasuje wszystkie**.
+- Z `media/` publiczne są tylko loga organizacji. Inne pliki, np. PDF-y potwierdzeń, oddaje dopiero widok API, który sprawdza uprawnienia.
+- Błędy aplikacji są w `docker compose logs backend` i `docker compose logs worker`.
+- Próba na swoim komputerze: osobny klon repozytorium, w `.env` `DOMAIN=localhost`, a w Windows także `COMPOSE_PATH_SEPARATOR=:`. Aplikacja działa wtedy pod <https://app.localhost>, a przeglądarka ostrzega o certyfikacie, bo wystawił go lokalny Caddy.
 
 ## Praca nad kodem
 
@@ -99,7 +151,7 @@ Adresy API budujemy przez `apiUrl()` z `frontend/src/api/client.ts`.
 
 ### Zadania w tle i e-maile
 
-To, co trwa albo może się nie udać za pierwszym razem (e-maile, PDF-y, powiadomienia), wykonuje Celery poza żądaniem HTTP ([ADR-007](docs/adr/007-zadania-w-tle-celery-redis.md)). W Docker Compose odpowiadają za to trzy usługi: `redis` trzyma kolejkę, `worker` wykonuje zadania, a `beat` dodaje do kolejki zadania okresowe.
+To, co trwa albo może się nie udać za pierwszym razem (e-maile, PDF-y, powiadomienia), wykonuje Celery poza żądaniem HTTP ([ADR-007](zaliczenie/docs/adr/007-zadania-w-tle-celery-redis.md)). W Docker Compose odpowiadają za to trzy usługi: `redis` trzyma kolejkę, `worker` wykonuje zadania, a `beat` dodaje do kolejki zadania okresowe.
 
 **E-maile** wysyłamy zwykłym `send_mail` z Django. Wiadomość sama trafia do kolejki po zatwierdzeniu transakcji, a gdy serwer pocztowy nie odpowiada, worker ponawia wysyłkę przez około 45 minut. Załączników nie obsługujemy, w wiadomości podajemy link do pliku.
 
@@ -117,7 +169,7 @@ def generate_certificate(certificate_id):
     ...
 ```
 
-- Zadanie dodajemy do kolejki przez `generate_certificate.delay_on_commit(certificate.pk)`. Zwykłe `delay` w środku transakcji uruchomiłoby je, zanim dane będą w bazie. W odbiorcach naszych sygnałów (`event_changed`, `signup_changed`, `organization_decided`) wystarczy `delay`, bo wychodzą one już po zatwierdzeniu.
+- Zadanie dodajemy do kolejki przez `generate_certificate.delay_on_commit(certificate.pk)`. Zwykłe `delay` w środku transakcji uruchomiłoby je, zanim dane będą w bazie. W odbiorcach naszych sygnałów (`event_changed`, `signup_changed`, `organization_decided`, `user_changed`) wystarczy `delay`, bo wychodzą one już po zatwierdzeniu.
 - Zadanie dostaje id, a nie obiekt, i samo czyta aktualne dane z bazy.
 - Zadanie może wykonać się drugi raz, np. po ponowieniu, więc najpierw sprawdza, czy praca nie jest już zrobiona.
 - Gdy zadanie zależy od czegoś, co bywa niedostępne, dodajemy ponawianie, jak w `backend/core/tasks.py`.
@@ -129,12 +181,15 @@ def generate_certificate(certificate_id):
 
 ### Konta i logowanie
 
-Konta obsługuje django-allauth, wystawiony w API przez dj-rest-auth, a tokeny JWT daje simplejwt ([ADR-005](docs/adr/005-uwierzytelnianie-jwt-i-google.md)). Endpointy są pod `/api/v1/auth/`, w Swagger UI w grupie „auth”. Całą ścieżkę da się przejść w Swagger UI:
+Konta obsługuje django-allauth, wystawiony w API przez dj-rest-auth, a tokeny JWT daje simplejwt ([ADR-005](zaliczenie/docs/adr/005-uwierzytelnianie-jwt-i-google.md)). Endpointy są pod `/api/v1/auth/`, w Swagger UI w grupie „auth”. Całą ścieżkę da się przejść w Swagger UI:
 
 1. Rejestracja: `POST /api/v1/auth/registration/` z adresem e-mail, hasłem podanym dwa razy i `"terms_accepted": true`.
 2. Aktywacja: w Mailpit jest link `http://localhost:8080/aktywacja/<klucz>`. Klucz, czyli ostatnią część linku, wysyłamy do `POST /api/v1/auth/registration/verify-email/`. Przed aktywacją konto nie może się zalogować.
 3. Logowanie: `POST /api/v1/auth/login/`. Backend ustawia ciasteczka HttpOnly `access` (token na 15 minut) i `refresh` (na 7 dni, wysyłane tylko do `/api/v1/auth/`), więc kolejne zapytania z tej przeglądarki są już zalogowane.
 4. Reset hasła: `POST /api/v1/auth/password/reset/`, w Mailpit link `http://localhost:8080/nowe-haslo/<uid>/<token>`, a uid, token i nowe hasło idą do `POST /api/v1/auth/password/reset/confirm/`.
+5. Zmiana hasła po zalogowaniu: `POST /api/v1/auth/password/change/` ze starym hasłem (`old_password`) i nowym podanym dwa razy.
+
+Reset i zmiana hasła wylogowują konto wszędzie: wydane wcześniej tokeny, także `access`, od razu przestają działać. Przy zmianie hasła bieżąca przeglądarka dostaje nowe ciasteczka i zostaje zalogowana. Hasło ustawione w panelu admina Django działa tak samo jak reset. W kodzie nowe hasło zapisujemy tylko przez `set_password` z `backend/accounts/services.py`.
 
 Konto założone przez `createsuperuser` ma od razu potwierdzony adres, więc loguje się także przez API.
 
@@ -155,9 +210,58 @@ Zasady kont:
 - jeśli konto e-mailowe z tym samym adresem już istnieje, logowanie przez Google loguje do niego i trwale je łączy. Gdy adres tego konta nie był potwierdzony, hasło zostaje skasowane, bo mógł je ustawić ktoś, kto założył konto na cudzy adres;
 - konta Google bez adresu potwierdzonego przez Google nie są przyjmowane, a zablokowane konta nie logują się wcale.
 
-Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://console.cloud.google.com/apis/credentials): typ „Aplikacja internetowa”, autoryzowane identyfikatory URI przekierowania `http://localhost:8080/logowanie/google` i `http://localhost:5173/logowanie/google` (produkcyjny dochodzi przy wdrożeniu). Dopóki aplikacja Google jest w trybie testowym, logować się mogą tylko konta dopisane jako użytkownicy testowi na ekranie zgody. Identyfikator i sekret klienta wpisujemy do `.env` jako `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`; sekretu nie commitujemy. Klient projektu już istnieje i ma go Maciej (devops): klucze do testów lokalnych przekazuje prywatnie, nie w repo ani w issue.
+Do działania potrzebny jest klient OAuth z [Google Cloud Console](https://console.cloud.google.com/apis/credentials): typ „Aplikacja internetowa”, autoryzowane identyfikatory URI przekierowania `http://localhost:8080/logowanie/google` i `http://localhost:5173/logowanie/google`, a dla serwera `https://app.DOMENA/logowanie/google`. Dopóki aplikacja Google jest w trybie testowym, logować się mogą tylko konta dopisane jako użytkownicy testowi na ekranie zgody. Identyfikator i sekret klienta wpisujemy do `.env` jako `GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET`; sekretu nie commitujemy. Klient projektu już istnieje i ma go Maciej (devops): klucze do testów lokalnych przekazuje prywatnie, nie w repo ani w issue.
 
 Bez frontendu da się to sprawdzić w przeglądarce: otwórz `authorization_url`, zaloguj się w Google, skopiuj `code` z adresu, na który wróciła przeglądarka (z `%2F` zamienionym na `/`), i wyślij go w Swagger UI do `POST /api/v1/auth/google/`. Kod działa raz i tylko kilka minut.
+
+### Profil wolontariusza
+
+Profil jest częścią konta: `GET /api/v1/auth/user/` go zwraca, a `PATCH` zmienia wysłane pola. Te same dane są w polu `user` w odpowiedzi na logowanie.
+
+| Pole | W żądaniu | W odpowiedzi |
+|---|---|---|
+| `first_name`, `last_name`, `city` | tekst, może być pusty | tekst |
+| `skills`, `categories` (interesujące rodzaje wolontariatu) | lista id z `GET /api/v1/skills/` i `GET /api/v1/categories/`; zastępuje poprzednią | lista z id i nazwami |
+| `location`, `search_radius_km` | środek obszaru zainteresowania, np. `{"lat": 51.207, "lng": 16.161}`, i promień w km, co najmniej 1; oba mogą być `null` | tak samo |
+| `location_consent` | zgoda na użycie lokalizacji | tak samo |
+| `has_password` | tylko do odczytu | `false` dla konta tylko z Google: zamiast zmiany hasła pokazujemy mu reset, a usunięcie konta potwierdza przez Google |
+| `is_staff` | tylko do odczytu | `true` dla administratora, np. żeby pokazać mu panel |
+
+- Punkt można zapisać tylko ze zgodą, wyrażoną wcześniej albo w tym samym żądaniu; bez niej jest 400. Wycofanie zgody usuwa punkt. Miejscowość i promień nie wymagają zgody.
+- Zmiana miejscowości na inną bez nowego punktu usuwa stary, bo wskazywałby poprzednią okolicę. Dopisanie miejscowości do samego punktu go nie rusza.
+- Adresu e-mail tu nie zmienimy.
+
+### Dane osobowe
+
+`GET /api/v1/auth/user/export/` zwraca plik `wdzpd-moje-dane.json` ze wszystkim, co system wie o zalogowanym użytkowniku: konto i profil, zgody (`terms_accepted_at`, `location_consent`), połączone konta Google, zgłoszenia i organizacje. Razem z `GET /api/v1/auth/user/` realizuje to prawo do wglądu i eksportu z założeń (3.4).
+
+`POST /api/v1/auth/user/delete/` od razu i nieodwracalnie usuwa konto zalogowanego użytkownika. Żądanie zawiera potwierdzenie, jedno z dwóch:
+- `{"password": "…"}` z obecnym hasłem;
+- `{"code": "…"}` z ponownego logowania połączonym kontem Google. Frontend zdobywa kod tak samo jak do [logowania](#logowanie-przez-google), tylko zapamiętuje (np. w `sessionStorage`), że po powrocie ma go wysłać tutaj.
+
+Co się dzieje z danymi:
+
+| Co | Po usunięciu konta |
+|---|---|
+| konto bez zgłoszeń | znika całe |
+| konto z co najmniej jednym zgłoszeniem, także wycofanym | zostaje anonimowe: bez adresu, imienia, profilu i zgód, jako „Konto usunięte” z adresem `usuniete-…@konto.invalid`. Nie da się na nie zalogować ani go odblokować, a administrator nie widzi go w API |
+| zgłoszenia na akcje, które się nie zaczęły | są wycofywane, więc zwalniają miejsce, a pierwsza osoba z listy rezerwowej awansuje |
+| pozostałe zgłoszenia | zostają w historii organizacji, bez komentarza organizatora, bo mógł zawierać dane wolontariusza |
+| połączenie z Google | znika; dostęp aplikacji użytkownik może też cofnąć w ustawieniach konta Google |
+| organizacja, którą prowadzi też ktoś inny | bez zmian |
+| organizacja, której nie prowadzi nikt inny | znika razem ze szkicami akcji, a gdy ma opublikowane kiedyś akcje, zostaje bez organizatora; nowego przypisuje superużytkownik w panelu admina Django |
+
+- Jedyny organizator nadchodzącej akcji dostaje 409 i musi ją najpierw anulować, żeby zapisani wiedzieli, na czym stoją. Zablokowany współorganizator się nie liczy. Akcje zablokowanej organizacji nie przeszkadzają, bo i tak są ukryte, a organizator nie może ich zmienić.
+- Administrator też dostaje 409: rolę musi mu najpierw odebrać inny administrator, więc zawsze zostaje co najmniej jeden.
+- Na ten sam adres i to samo konto Google można od razu założyć nowe konto. Nie wraca do niego nic z poprzedniego. E-mail aktywacyjny na jeden adres wychodzi najwyżej raz na 3 minuty, co widać tylko przy szybkich testach.
+- Zablokowany użytkownik nie usunie konta sam, bo się nie zaloguje. Jego prośbę obsługuje administrator, np. zdejmując blokadę.
+
+Moduł, który zapisuje nowe dane o użytkowniku:
+- dopisuje je do `UserExportSerializer` w `backend/accounts/export_serializers.py`; nowe pola profilu trafiają do eksportu same;
+- wybiera `on_delete` klucza do konta: `CASCADE` dla danych prywatnych (np. powiadomienia), które znikają razem z kontem, także anonimizowanym, a `PROTECT` dla historii, która ma zostać przy anonimowym koncie. Danych osobowych z takiej historii pozbywa się `_anonymise` w `backend/accounts/services.py`;
+- nie wysyła niczego do kont z `is_active = False`.
+
+Na usunięcie konta można zareagować (np. w logach) przez sygnał `account_deleted` z `backend/accounts/signals.py`. Dostaje `user_id` i `anonymised`, bez danych osobowych.
 
 ### Organizacje
 
@@ -234,6 +338,57 @@ Nowe zgłoszenie ma status `pending` (czeka na decyzję organizatora) albo `wait
 
 Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_changed` z `backend/signups/signals.py`. Dostaje `signup` i `change` (`submitted`, `waitlisted`, `promoted`, `approved`, `rejected`, `withdrawn`). `waitlisted` wychodzi przy zapisie i wtedy, gdy oczekujący trafia na listę po komplecie. Kto zmienia zgłoszenia w kodzie, najpierw blokuje wiersz akcji (`select_for_update`), a potem woła `refresh_waitlist` z `backend/signups/services.py`. W panelu admina Django zgłoszenia są tylko do odczytu.
 
+### Rekomendacje
+
+`GET /api/v1/recommendations/`, w Swagger UI w grupie „rekomendacje”, wymaga zalogowania. Zwraca akcje polecane użytkownikowi, od najlepiej dopasowanej, po 20 na stronie. Każda pozycja to `event`, czyli akcja w tej samej postaci co na liście akcji, i `reasons`, czyli powody od najważniejszego:
+
+```json
+{"event": {"id": 5, "title": "Sprzątanie parku", "...": "..."}, "reasons": [{"code": "nearby", "text": "blisko Ciebie"}]}
+```
+
+Polecamy tylko opublikowane, jeszcze nierozpoczęte akcje z wolnymi miejscami i pustą listą rezerwową, na które użytkownik nie ma aktywnego zgłoszenia.
+
+| `code` | `text` | Kiedy | Najwięcej punktów |
+|---|---|---|---|
+| `interests` | pasuje do Twoich zainteresowań | rodzaj wolontariatu jest w profilu | 3 |
+| `nearby` | blisko Ciebie | akcja jest w promieniu z profilu; w środku obszaru 3 punkty, na granicy 1,5 | 3 |
+| `skills` | pasuje do Twoich umiejętności | użytkownik ma co najmniej jedną z wymaganych umiejętności; punkty według tego, jaką ich część ma | 2 |
+| `known_organization` | znasz już tę organizację | użytkownik ma za sobą akcję tej organizacji | 1 |
+| `similar_events` | podobna do Twoich poprzednich akcji | użytkownik ma za sobą akcję tego rodzaju | 1 |
+
+- Punkty się sumują, a przy remisie pierwsza jest wcześniejsza akcja. Wagi i domyślny promień (30 km, gdy profil ma punkt bez promienia) są w `RECOMMENDATIONS` w `backend/config/settings.py`; waga 0 wyłącza kryterium.
+- Gdy akcja albo profil nie ma punktu na mapie, porównujemy miejscowość, a ta sama daje pełne 3 punkty. Punktu z profilu używamy tylko ze zgodą na lokalizację.
+- Akcja, którą użytkownik ma za sobą, to zakończona akcja z jego zatwierdzonym zgłoszeniem.
+- Akcji bez żadnego powodu nie ma na liście. Gdy nic nie pasuje, np. przy pustym profilu, lista zawiera wszystkie dostępne akcje od najbliższego terminu, z pustym `reasons`. Frontend może wtedy zatytułować je „Najbliższe akcje” i zachęcić do uzupełnienia profilu.
+
+### Administracja
+
+Administrator to konto z `is_staff`. Pierwsze zakłada polecenie `createsuperuser` ([wyżej](#uruchomienie-lokalne)), a kolejnym rolę nadaje się przez API. Panel administratora korzysta z tych endpointów:
+
+| Co | Gdzie |
+|---|---|
+| konta | `GET /api/v1/users/` z wyszukiwaniem `search` (e-mail, imię, nazwisko) i filtrami `blocked`, `role` (`administrator`, `organizer`) i `organization` (organizatorzy jednej organizacji); szczegóły pod `…/{id}/` |
+| blokada i rola administratora | `POST /api/v1/users/{id}/block/`, `…/unblock/`, `…/grant-admin/`, `…/revoke-admin/` |
+| organizacje | `GET /api/v1/organizations/?status=pending` i `?blocked=true`; decyzje są w opisie [organizacji](#organizacje) |
+| słowniki | `POST`, `PUT`, `PATCH` i `DELETE` pod `/api/v1/skills/` i `/api/v1/categories/` |
+
+Podgląd logów (#55) dojdzie jako osobny moduł pod `/api/v1/logs/`, też tylko dla administratora.
+
+Konta:
+- Blokada działa od razu, także z ważnym access tokenem: następne żądanie dostaje 401, a refresh tokeny są unieważnione. Po odblokowaniu trzeba zalogować się od nowa; tylko access token sprzed blokady zadziała do końca swoich 15 minut.
+- Blokada nie zmienia danych. Zgłoszenia zajmują swoje miejsca, a organizacje i ich akcje zostają widoczne. Przed blokadą warto sprawdzić `organizations` w szczegółach konta: przy `"only_organizer": true` nie będzie komu prowadzić organizacji, więc w razie potrzeby blokujemy ją osobno.
+- Odebranie roli administratora też działa od razu. Blokada nie odbiera roli, więc wraca ona razem z odblokowaniem.
+- Administrator nie zablokuje siebie i nie odbierze sobie roli, dzięki czemu zawsze zostaje co najmniej jeden.
+- Kont superużytkowników, czyli tych z `createsuperuser`, API nie zmienia. Żeby takie konto zablokować, inny superużytkownik najpierw odznacza mu status superużytkownika w panelu admina Django.
+- Decyzja niezgodna z tymi regułami albo ze stanem konta (np. blokada zablokowanego) daje 409.
+- W panelu admina Django blokada i rola są tylko do odczytu, bo tam nie unieważniałyby tokenów i nie wysyłały zdarzenia.
+
+Słowniki:
+- Pozycji użytej w akcji albo w czyimś profilu nie da się usunąć (409 z liczbą użyć). Można zmienić jej nazwę, a nowa pokaże się wszędzie.
+- Nazwy różniące się tylko wielkością liter albo spacjami to duplikat (400).
+
+Moduł, który ma reagować na decyzje o kontach (logi), podłącza się do sygnału `user_changed` z `backend/accounts/signals.py`. Dostaje `user`, `change` (`blocked`, `unblocked`, `admin_granted`, `admin_revoked`) i `administrator`, czyli kto zdecydował.
+
 ## Zespół
 
 | Osoba | GitHub |
@@ -245,7 +400,7 @@ Moduł, który ma reagować na zgłoszenia, podłącza się do sygnału `signup_
 
 ## Role
 
-Każda osoba ma jedną rolę główną i co najmniej jedną dodatkową. Zadania na kolejne sprinty: [plan pracy](docs/plan-pracy.md).
+Każda osoba ma jedną rolę główną i co najmniej jedną dodatkową. Zadania na kolejne sprinty: [plan pracy](zaliczenie/docs/plan-pracy.md).
 
 | Osoba | Rola główna | Role dodatkowe |
 |---|---|---|
@@ -289,7 +444,7 @@ Skąd taki podział:
 
 ## Stos technologiczny
 
-Propozycja w [ADR-ach](docs/adr/README.md), do zatwierdzenia przez zespół: Django z Django REST Framework, React z TypeScriptem, PostgreSQL z PostGIS, Celery z Redisem, Docker Compose.
+Django z Django REST Framework, React z TypeScriptem, PostgreSQL z PostGIS, Celery z Redisem, Docker Compose. Uzasadnienie i status każdej decyzji są w [ADR-ach](zaliczenie/docs/adr/README.md).
 
 ## Projekt interfejsu
 
@@ -297,8 +452,22 @@ Link do pliku w Figmie (z prawem podglądu i komentowania dla prowadzącego): [P
 
 ## Dokumentacja
 
-- [Założenia](docs/za%C5%82o%C5%BCenia.md)
-- [Decyzje architektoniczne (ADR)](docs/adr/README.md)
-- [Event storming](docs/event-storming.md)
-- [Plan pracy i sprinty](docs/plan-pracy.md)
+Całość, razem ze specyfikacją OpenAPI, jest na stronie <https://hubertolszak.github.io/Wdzpd/>. Strona powstaje w Docusaurusie z katalogu `zaliczenie/` i aktualizuje się po każdym scaleniu do `main`. Najważniejsze dokumenty:
+
+- [Założenia](zaliczenie/docs/za%C5%82o%C5%BCenia.md)
+- [Decyzje architektoniczne (ADR)](zaliczenie/docs/adr/README.md)
+- [Event storming](zaliczenie/docs/event-storming.md)
+- [Model danych](zaliczenie/docs/model-danych.md)
+- [Przewodnik po API](zaliczenie/docs/api/przewodnik.md)
+- [Plan pracy i sprinty](zaliczenie/docs/plan-pracy.md)
 - [Tablica projektu](https://github.com/users/Bulileusz/projects/1)
+
+Podgląd na swoim komputerze, w katalogu `zaliczenie/`, za pierwszym razem po `npm install`:
+
+| Polecenie | Co robi |
+|---|---|
+| `npm start` | podgląd pod <http://localhost:3000/Wdzpd/>, odświeża się po każdej zmianie |
+| `npm run openapi` | pobiera z backendu specyfikację API do podglądu; wymaga włączonego Docker Desktop |
+| `npm run build` | buduje stronę tak jak CI; martwy link kończy się błędem |
+
+Dokumenty to zwykły Markdown w `zaliczenie/docs/`. `prd.md`, `user-stories.md`, `definition-of-done.md` i pliki w katalogach `sprinty/` i `uzytkownik/` same trafiają do menu, a inne nowe dopisujemy w `zaliczenie/sidebars.js`.

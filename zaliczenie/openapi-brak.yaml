@@ -1,0 +1,9 @@
+# Strona zastępcza, gdy nie ma jeszcze openapi.yaml.
+openapi: 3.0.3
+info:
+  title: Brak specyfikacji API
+  version: '-'
+  description: >-
+    Specyfikacja powstaje z kodu backendu. Uruchom Docker Desktop, w katalogu `zaliczenie/`
+    wykonaj `npm run openapi` i uruchom stronę ponownie.
+paths: {}

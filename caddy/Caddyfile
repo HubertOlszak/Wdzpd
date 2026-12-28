@@ -1,0 +1,48 @@
+# Dwa adresy w jednej domenie (ADR-005). DOMAIN pochodzi z `.env`, a certyfikaty Caddy pobiera
+# i odnawia sam. Dla DOMAIN=localhost wystawia własne, do próby na swoim komputerze.
+
+(wspolne) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		# „?”: tylko gdy nie ustawił go już Django.
+		?X-Content-Type-Options nosniff
+	}
+	# Tyle samo co w nginx.conf: logo organizacji może mieć 2 MB.
+	request_body {
+		max_size 3MB
+	}
+
+	# Z wgranych plików publiczne są tylko loga organizacji, reszta (np. PDF-y potwierdzeń) nie.
+	handle_path /media/organizations/logos/* {
+		root /srv/media/organizations/logos
+		file_server
+	}
+	handle /media/* {
+		respond 404
+	}
+}
+
+# Aplikacja. API jest pod tym samym adresem co frontend, tak jak lokalnie, więc ciasteczka
+# logowania działają bez CORS. Do backendu idzie z pominięciem nginx: limity logowania
+# zakładają jedno proxy (NUM_PROXIES w settings.py).
+app.{$DOMAIN} {
+	import wspolne
+
+	@backend path /api/* /health
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:80
+	}
+}
+
+# Sam backend: dokumentacja API (/docs), panel admina (/admin/) i /health.
+api.{$DOMAIN} {
+	import wspolne
+
+	handle {
+		reverse_proxy backend:8000
+	}
+}
