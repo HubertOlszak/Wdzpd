@@ -1,12 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { App } from '../App'
 
-function openPage(path: string, response: Response) {
+function openPage(path: string, response: Response, account?: { email: string; is_staff: boolean }) {
   history.replaceState(null, '', path)
   const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response)
-  vi.stubGlobal('fetch', request)
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>((...args) => {
+    if (args[0] === '/api/v1/auth/user/') {
+      return Promise.resolve(account ? Response.json(account) : new Response(null, { status: 401 }))
+    }
+    return request(...args)
+  }))
   render(<App />)
   return request
 }
@@ -29,6 +34,7 @@ const password = 'Testowe-hasło-123'
 
 test('rejestracja wymaga zgody, prawidłowego adresu i zgodnych haseł', async () => {
   const request = openPage('/rejestracja', Response.json({ detail: 'OK' }, { status: 201 }))
+  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
   fill('Adres e-mail', 'zofia')
   fill('Hasło', 'test')
   submit()
@@ -61,14 +67,16 @@ test('aktywacja przekazuje klucz raz i usuwa go z adresu', async () => {
 test('logowanie i wylogowanie korzystają z sesji serwera', async () => {
   const request = openPage('/logowanie', Response.json({ user: { email } }))
   request.mockResolvedValueOnce(Response.json({ detail: 'OK' }))
+  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
   fill('Adres e-mail', email)
   fill('Hasło', password)
   submit()
-  expect(await screen.findByText('Logowanie powiodło się')).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Moje konto' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Zaloguj się' })).not.toBeInTheDocument()
   expect(request).toHaveBeenCalledWith('/api/v1/auth/login/', expect.objectContaining({
     method: 'POST', credentials: 'include', body: JSON.stringify({ email, password }),
   }))
-  submit()
+  fireEvent.click(screen.getByRole('button', { name: 'Wyloguj się' }))
   expect(await screen.findByLabelText('Hasło')).toHaveValue('')
   expect(request.mock.calls[1][0]).toBe('/api/v1/auth/logout/')
 })
@@ -80,6 +88,7 @@ test.each([
   [502, {}, 'Nie udało się połączyć'],
 ])('pokazuje błędy API przy logowaniu (%i)', async (status, data, message) => {
   openPage('/logowanie', Response.json(data, { status }))
+  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
   fill('Adres e-mail', email)
   fill('Hasło', password)
   submit()
@@ -88,10 +97,32 @@ test.each([
   if ('email' in data) expect(screen.getByLabelText('Adres e-mail')).toHaveAccessibleDescription(message)
 })
 
-test('przejście z logowania do rejestracji czyści hasło', () => {
+test('przejście z logowania do rejestracji czyści hasło', async () => {
   openPage('/logowanie', Response.json({}))
+  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
   fill('Hasło', password)
   fireEvent.click(screen.getAllByRole('link', { name: 'Załóż konto' })[0])
   expect(location.pathname).toBe('/rejestracja')
   expect(screen.getByLabelText('Hasło')).toHaveValue('')
+})
+
+test('po ponownym otwarciu strony odczytuje sesję z API', async () => {
+  const request = openPage('/konto', new Response(null, { status: 401 }), { email, is_staff: false })
+  expect(await screen.findByText(`Zalogowano jako ${email}.`)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Wyloguj się' }))
+  expect(await screen.findByRole('heading', { name: 'Zaloguj się' })).toBeVisible()
+  expect(request.mock.calls[0][0]).toBe('/api/v1/auth/logout/')
+})
+
+test('po odrzuceniu linku pozwala wysłać nowy link aktywacyjny', async () => {
+  const request = openPage('/aktywacja/stary-klucz', new Response(null, { status: 404 }))
+  request.mockResolvedValueOnce(Response.json({ detail: 'OK' }))
+  submit()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Link aktywacyjny jest nieprawidłowy lub wygasł')
+  fireEvent.click(screen.getByRole('link', { name: 'Wyślij nowy link' }))
+  fill('Adres e-mail', email)
+  submit()
+  expect(await screen.findByRole('status')).toHaveTextContent('Jeśli pod tym adresem jest konto')
+  expect(request.mock.calls[1][0]).toBe('/api/v1/auth/registration/resend-email/')
+  expect(request.mock.calls[1][1]?.body).toBe(JSON.stringify({ email }))
 })

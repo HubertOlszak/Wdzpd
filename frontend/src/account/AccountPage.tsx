@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
-import { submitAuth, type Errors } from '../api/auth'
+import { submitAuth, type Account, type Errors } from '../api/auth'
 import styles from './Account.module.css'
 
 function Field({ name, label, error, hint }: {
@@ -25,7 +25,11 @@ function Field({ name, label, error, hint }: {
   )
 }
 
-export function AccountPage({ mode }: { mode: 'login' | 'register' }) {
+export function AccountPage({ mode, onLogin, checkingSession }: {
+  mode: 'login' | 'register'
+  onLogin: (account: Account) => void
+  checkingSession: boolean
+}) {
   const register = mode === 'register'
   const { state } = useLocation()
   const [errors, setErrors] = useState<Errors>({})
@@ -35,7 +39,7 @@ export function AccountPage({ mode }: { mode: 'login' | 'register' }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || checkingSession) return
     const form = event.currentTarget
     const data = new FormData(form)
     const email = String(data.get('email')).trim()
@@ -59,30 +63,19 @@ export function AccountPage({ mode }: { mode: 'login' | 'register' }) {
       ? { endpoint: 'registration', data: { email, password1: password, password2, terms_accepted: terms } }
       : { endpoint: 'login', data: { email, password } })
     setBusy(false)
-    if (result.ok) setDone(true)
-    else setErrors(result.errors)
-  }
-
-  async function logout() {
-    setBusy(true)
-    const result = await submitAuth({ endpoint: 'logout', data: {} })
-    setBusy(false)
     if (result.ok) {
-      setDone(false)
-      setErrors({})
+      if (result.account) onLogin(result.account)
+      else setDone(true)
     } else setErrors(result.errors)
   }
 
   if (done) return (
     <main className={styles.card}>
-      <h1 role="status">{register ? 'Sprawdź skrzynkę' : 'Logowanie powiodło się'}</h1>
-      {register ? <>
-        <p>Otwórz wiadomość z linkiem aktywacyjnym. Po potwierdzeniu adresu możesz się zalogować.</p>
-        <Link to="/logowanie">Przejdź do logowania</Link>
-      </> : <>
-        {errors.general && <p role="alert">{errors.general}</p>}
-        <button disabled={busy} onClick={logout}>{busy ? 'Wylogowywanie…' : 'Wyloguj się'}</button>
-      </>}
+      <title>Sprawdź skrzynkę · Wdzpd</title>
+      <h1 role="status">Sprawdź skrzynkę</h1>
+      <p>Otwórz wiadomość z linkiem aktywacyjnym. Po potwierdzeniu adresu możesz się zalogować.</p>
+      <p><Link to="/ponow-aktywacje">Wyślij link ponownie</Link></p>
+      <Link to="/logowanie">Przejdź do logowania</Link>
     </main>
   )
 
@@ -106,11 +99,14 @@ export function AccountPage({ mode }: { mode: 'login' | 'register' }) {
           </div>
         </> : <Field name="password" label="Hasło" error={errors.password} />}
         {errors.general && <p role="alert">{errors.general}</p>}
-        <button disabled={busy}>{busy ? 'Wysyłanie…' : title}</button>
+        <button disabled={busy || checkingSession}>{busy ? 'Wysyłanie…' : title}</button>
       </form>
       {register
         ? <p>Masz już konto? <Link to="/logowanie">Zaloguj się</Link></p>
-        : <p>Nie masz konta? <Link to="/rejestracja">Załóż konto</Link></p>}
+        : <>
+          <p>Nie masz konta? <Link to="/rejestracja">Załóż konto</Link></p>
+          <p><Link to="/ponow-aktywacje">Wyślij link aktywacyjny ponownie</Link></p>
+        </>}
     </main>
   )
 }
@@ -135,10 +131,51 @@ export function Activation() {
 
   return (
     <main className={styles.card}>
-      <h1>Potwierdź adres e-mail</h1>
+      <title>Potwierdź adres e-mail · Wdzpd</title>
+      <h1>Potwierdź adres <span className={styles.nowrap}>e-mail</span></h1>
       <p>Aktywuj konto, aby móc zapisywać się na akcje.</p>
       {error && <p role="alert">{error}</p>}
       <button onClick={activate} disabled={busy}>{busy ? 'Aktywowanie…' : 'Aktywuj konto'}</button>
+      <p className={styles.help}><Link to="/logowanie">Przejdź do logowania</Link></p>
+      <Link to="/ponow-aktywacje">Wyślij nowy link</Link>
+    </main>
+  )
+}
+
+export function ResendActivation() {
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [errors, setErrors] = useState<Errors>({})
+
+  async function resend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = event.currentTarget
+    const input = form.elements.namedItem('email')
+    if (!(input instanceof HTMLInputElement) || !input.validity.valid) {
+      setErrors({ email: 'Podaj poprawny adres e-mail.' })
+      if (input instanceof HTMLInputElement) input.focus()
+      return
+    }
+    setBusy(true)
+    setErrors({})
+    const result = await submitAuth({ endpoint: 'registration/resend-email', data: { email: input.value.trim() } })
+    setBusy(false)
+    if (result.ok) setDone(true)
+    else setErrors(result.errors)
+  }
+
+  return (
+    <main className={styles.card}>
+      <title>Wyślij nowy link aktywacyjny · Wdzpd</title>
+      <h1>Wyślij nowy link aktywacyjny</h1>
+      {done ? <p role="status">Jeśli pod tym adresem jest konto oczekujące na aktywację, otrzymasz nowy link.</p>
+        : <form noValidate onSubmit={resend} aria-busy={busy}>
+          <Field name="email" label="Adres e-mail" error={errors.email} />
+          {errors.general && <p role="alert">{errors.general}</p>}
+          <button disabled={busy}>{busy ? 'Wysyłanie…' : 'Wyślij link'}</button>
+        </form>}
+      <p className={styles.help}><Link to="/logowanie">Przejdź do logowania</Link></p>
     </main>
   )
 }
