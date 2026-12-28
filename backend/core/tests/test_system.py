@@ -6,11 +6,13 @@ from django.db import DatabaseError, connection
 
 
 @pytest.mark.django_db
-def test_health_ok(client):
+def test_health_ok(client, settings):
+    settings.APP_VERSION = "67bd44f"
+
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "version": "67bd44f"}
 
 
 def test_health_without_database(client, monkeypatch):
@@ -22,7 +24,7 @@ def test_health_without_database(client, monkeypatch):
     response = client.get("/health")
 
     assert response.status_code == 503
-    assert response.json() == {"status": "error"}
+    assert response.json() == {"status": "error", "version": ""}
 
 
 def test_docs_and_schema_are_public(client):

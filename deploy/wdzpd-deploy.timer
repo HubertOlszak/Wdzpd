@@ -1,0 +1,10 @@
+[Unit]
+Description=Co 2 minuty: czy na main jest coś do wdrożenia (Wdzpd)
+
+[Timer]
+OnBootSec=2min
+# Liczone od końca poprzedniego uruchomienia, więc wdrożenia się nie nakładają.
+OnUnitInactiveSec=2min
+
+[Install]
+WantedBy=timers.target

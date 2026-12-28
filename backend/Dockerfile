@@ -31,6 +31,11 @@ RUN DJANGO_SECRET_KEY=- POSTGRES_DB=- POSTGRES_USER=- POSTGRES_PASSWORD=- \
 RUN useradd --no-create-home --uid 10001 app \
     && install -d -o app -g app media media/organizations media/organizations/logos
 USER app
+# Commit, z którego powstał obraz: zmienną pokazuje /health, a etykietę czyta deploy/deploy.sh.
+# Na końcu, żeby nowy commit nie unieważniał pamięci podręcznej wcześniejszych warstw.
+ARG APP_VERSION=""
+ENV APP_VERSION=$APP_VERSION
+LABEL org.opencontainers.image.revision=$APP_VERSION
 # Ustawienia serwera są w gunicorn.conf.py.
 CMD ["gunicorn"]
 

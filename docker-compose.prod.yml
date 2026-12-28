@@ -17,6 +17,8 @@ x-production-backend: &backend
   build:
     context: ./backend
     target: production
+    args:
+      APP_VERSION: ${APP_VERSION:-}
   environment:
     DJANGO_DEBUG: "false"
     # localhost jest dla sprawdzania stanu wewnątrz kontenera.
