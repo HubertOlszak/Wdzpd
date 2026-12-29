@@ -107,6 +107,17 @@
   text-align: center;
 }
 
+.accountLinks {
+  display: grid;
+  gap: var(--spacing-8);
+  margin-block-start: var(--spacing-24);
+  text-align: center;
+}
+
+.card .accountLinks p {
+  margin: 0;
+}
+
 .card label {
   display: block;
   font-weight: var(--font-weight-bold);

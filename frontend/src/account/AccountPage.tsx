@@ -81,13 +81,15 @@ export function AccountPage({ mode, onLogin, checkingSession }: {
         {errors.general && <p role="alert">{errors.general}</p>}
         <button disabled={busy || checkingSession}>{busy ? 'Wysyłanie…' : title}</button>
       </form>
-      {register
-        ? <p>Masz już konto? <Link to="/logowanie">Zaloguj się</Link></p>
-        : <>
-          <p><Link to="/reset-hasla">Nie pamiętasz hasła?</Link></p>
-          <p>Nie masz konta? <Link to="/rejestracja">Załóż konto</Link></p>
-          <p><Link to="/ponow-aktywacje">Wyślij link aktywacyjny ponownie</Link></p>
-        </>}
+      <div className={styles.accountLinks}>
+        {register
+          ? <p>Masz już konto? <Link to="/logowanie">Zaloguj się</Link></p>
+          : <>
+            <p><Link to="/reset-hasla">Nie pamiętasz hasła?</Link></p>
+            <p>Nie masz konta? <Link to="/rejestracja">Załóż konto</Link></p>
+            <p><Link to="/ponow-aktywacje">Wyślij link aktywacyjny ponownie</Link></p>
+          </>}
+      </div>
     </main>
   )
 }
