@@ -41,6 +41,7 @@ export default {
           label: 'Uruchomienie i praca z kodem',
           href: 'https://github.com/HubertOlszak/Wdzpd#uruchomienie-lokalne',
         },
+        { type: 'doc', id: 'serwer', label: 'Serwer i kopie zapasowe' },
         'model-danych',
         {
           type: 'category',

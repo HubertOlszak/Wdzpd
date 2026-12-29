@@ -1,0 +1,10 @@
+[Unit]
+Description=Co noc: kopia zapasowa (Wdzpd)
+
+[Timer]
+OnCalendar=*-*-* 01:30:00 UTC
+# Gdy serwer był wtedy wyłączony, kopia powstanie zaraz po starcie.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

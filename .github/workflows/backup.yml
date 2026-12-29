@@ -1,0 +1,30 @@
+name: Kopie zapasowe
+
+# Raz dziennie sprawdza z zewnątrz, czy serwer zrobił w nocy kopię (deploy/backup.sh). Gdy nie zrobił, przebieg
+# jest czerwony, a GitHub wysyła e-mail do osoby, która ostatnio zmieniła harmonogram.
+on:
+  schedule:
+    # Kopia powstaje o 01:30 UTC. Nie o pełnej godzinie, bo wtedy GitHub najczęściej opóźnia przebiegi.
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  kopia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wiek ostatniej kopii
+        run: |
+          if ! data=$(curl --silent --show-error --fail --retry 5 --max-time 10 https://api.wolontariat.dev/backup) \
+            || [ -z "$data" ] || ! czas=$(date --date "$data" +%s); then
+            echo "::error::Serwer nie podaje daty ostatniej kopii."
+            exit 1
+          fi
+          godziny=$(( ($(date +%s) - czas) / 3600 ))
+          echo "Ostatnia kopia: $data, $godziny godz. temu."
+          if [ "$godziny" -ge 24 ]; then
+            echo "::error::Ostatniej nocy nie było kopii. Powód jest w logach na serwerze: journalctl -u wdzpd-backup"
+            exit 1
+          fi

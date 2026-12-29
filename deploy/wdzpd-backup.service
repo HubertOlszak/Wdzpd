@@ -1,0 +1,11 @@
+# Instalacja: zaliczenie/docs/serwer.md. Po zmianie tego pliku trzeba go skopiować na serwerze jeszcze raz.
+[Unit]
+Description=Kopia zapasowa bazy i plików do Azure (Wdzpd)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=wdrozenia
+ExecStart=/home/wdrozenia/Wdzpd/deploy/backup.sh
+TimeoutStartSec=2h

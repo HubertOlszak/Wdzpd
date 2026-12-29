@@ -54,7 +54,8 @@ Serwer np. z kredytów dla studentów (GitHub Student Developer Pack).
 
 Wybrane usługi (oferty sprawdzone 2026-12-26):
 - serwer: maszyna wirtualna x86 z 4 GB pamięci, opłacana z kredytu Azure for Students. Używamy jej jak zwykłego VPS-a, bez innych usług Azure;
-- domena: Name.com z GitHub Student Developer Pack, darmowa przez rok.
+- domena: Name.com z GitHub Student Developer Pack, darmowa przez rok;
+- kopie zapasowe: Azure Blob Storage w tej samej subskrypcji, ale w osobnej grupie zasobów i innym regionie niż serwer. Koszt to najwyżej kilkadziesiąt centów miesięcznie, a dzięki tożsamości zarządzanej na serwerze nie ma hasła do magazynu.
 
 Potok CI dla każdego pull requesta:
 - backend: Ruff (lint i formatowanie), testy jednostkowe i integracyjne w pytest-django na bazie PostGIS uruchomionej jako usługa w GitHub Actions;
@@ -92,6 +93,6 @@ Sam serwer w Azure for Students nie wymaga karty, a gdy kredyt się skończy, Az
 
 ### Neutralne (zadania)
 - Ochrona gałęzi `main`: scalanie tylko przez pull request z zielonym CI (checklista startu projektu z WDZPD).
-- Kopie: nocny `pg_dump` i kopia wolumenu z PDF poza serwer; procedura odtworzenia w dokumentacji technicznej.
+- Kopie: nocny `pg_dump` i kopia wolumenu z plikami poza serwer; procedura odtworzenia jest w [dokumentacji serwera](../serwer.md).
 - Jeśli domena z Name.com nie będzie gotowa na czas, tymczasowo używamy darmowej subdomeny `dedyn.io` (deSEC). Zmiana domeny to nowa wartość `DOMAIN` w `.env` na serwerze, nowe rekordy DNS i nowy adres przekierowania w Google.
 - Dostawca SMTP: [ADR-007](007-zadania-w-tle-celery-redis.md).
