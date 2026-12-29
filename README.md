@@ -66,21 +66,7 @@ Na serwerze działa ten sam `docker-compose.yml` z nakładką `docker-compose.pr
 | `https://app.DOMENA` | aplikacja, razem z API pod `/api`, żeby ciasteczka logowania działały bez CORS |
 | `https://api.DOMENA` | backend: `/health`, dokumentacja API (`/docs`), panel admina (`/admin/`) |
 
-Potrzebne są: serwer x86 z Ubuntu i co najmniej 2 GB pamięci (obraz PostGIS nie ma wersji na ARM), otwarte porty 22, 80 i 443, [Docker](https://docs.docker.com/engine/install/ubuntu/) oraz rekordy DNS typu A dla `app` i `api` z adresem serwera.
-
-### Pierwsze uruchomienie
-
-```
-git clone https://github.com/HubertOlszak/Wdzpd.git
-cd Wdzpd
-cp .env.prod.example .env
-chmod 600 .env
-nano .env
-docker compose up -d --build --wait
-docker compose exec backend python manage.py createsuperuser
-```
-
-W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. Rekordy DNS muszą działać przed `docker compose up`, bo Caddy od razu prosi o certyfikaty. Panel admina jest publiczny. Próby logowania do niego liczą się do tego samego limitu co logowanie przez API, 30 na minutę z jednego adresu, ale z wielu adresów da się próbować dalej, więc hasło administratora musi być długie i losowe.
+Postawienie serwera od zera, krok po kroku, z odtworzeniem danych z kopii: [Serwer](zaliczenie/docs/serwer.md).
 
 ### Nowa wersja
 
@@ -89,15 +75,6 @@ Po scaleniu do `main` nic nie trzeba robić. Serwer co 2 minuty sprawdza, czy na
 Wynik widać w GitHub Actions, w przebiegu „Wdrożenie”: jest zielony, gdy `/health` pokazuje nowy commit, a czerwony, gdy się nie doczekał. GitHub nie ma dostępu do serwera ani żadnych jego sekretów.
 
 Przed migracjami skrypt zapisuje kopię bazy w `~/kopie` (zostaje 10 ostatnich). Gdy nowa wersja się nie zbuduje albo nie wstanie, wraca poprzednia, a jeśli były migracje, to także baza z tej kopii. Takiego commita serwer drugi raz nie próbuje: poprawkę wdroży po następnym scaleniu.
-
-Włączenie automatu, raz na serwerze, z konta z `sudo` (`wdrozenia` to użytkownik z dostępem do Dockera, w którego katalogu jest repozytorium):
-
-```
-sudo -u wdrozenia git -C /home/wdrozenia/Wdzpd pull
-sudo cp /home/wdrozenia/Wdzpd/deploy/wdzpd-deploy.service /home/wdrozenia/Wdzpd/deploy/wdzpd-deploy.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now wdzpd-deploy.timer
-```
 
 ### Wdrożenie ręczne
 
@@ -110,6 +87,12 @@ Awaryjnie, na serwerze, w katalogu repozytorium jako `wdrozenia`:
 | `deploy/deploy.sh STARSZY_COMMIT` | wraca do starszej wersji; automat nie wdroży tej wycofanej, tylko dopiero następną. Baza zostaje bez zmian |
 
 Przebieg wdrożeń pokazuje `sudo journalctl -u wdzpd-deploy`, a automat zatrzymuje `sudo systemctl disable --now wdzpd-deploy.timer`.
+
+### Kopie zapasowe
+
+Co noc serwer wysyła bazę i pliki z `media/` do prywatnego magazynu w Azure (`deploy/backup.sh`). Może tam tylko dodawać nowe pliki, więc nawet po włamaniu na serwer starych kopii nie da się skasować. Data ostatniej kopii jest pod <https://api.wolontariat.dev/backup>. Przebieg „Kopie zapasowe” w GitHub Actions sprawdza ją codziennie i jest czerwony, gdy kopii nie było.
+
+Odtwarzanie i szczegóły: [Serwer](zaliczenie/docs/serwer.md#odtworzenie-z-kopii).
 
 ### Dobrze wiedzieć
 

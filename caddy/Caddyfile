@@ -42,6 +42,13 @@ app.{$DOMAIN} {
 api.{$DOMAIN} {
 	import wspolne
 
+	# Data ostatniej udanej kopii zapasowej (deploy/backup.sh), żeby GitHub Actions mogło jej pilnować.
+	handle /backup {
+		root /srv/media/status
+		header Content-Type text/plain
+		file_server
+	}
+
 	handle {
 		reverse_proxy backend:8000
 	}

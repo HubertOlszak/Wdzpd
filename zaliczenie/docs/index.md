@@ -21,6 +21,7 @@ Co budujemy, dla kogo i w jakiej kolejności.
 Jak system jest zbudowany i jak go uruchomić.
 
 - [Uruchomienie i praca z kodem](https://github.com/HubertOlszak/Wdzpd#uruchomienie-lokalne): instrukcja w README repozytorium
+- [Serwer](serwer.md): uruchomienie od zera, kopie zapasowe i odtwarzanie danych
 - [Model danych](model-danych.md): diagram ERD i decyzje w modelu
 - [Decyzje architektoniczne (ADR)](adr/README.md): wybrane technologie z uzasadnieniem
 

@@ -19,7 +19,7 @@ step() { echo "== $*"; }
 
 # Jedno wdrożenie naraz, także gdy ktoś uruchomi skrypt ręcznie obok timera.
 exec 9>.git/deploy.lock
-flock --nonblock 9 || { echo "Trwa inne wdrożenie."; exit 0; }
+flock --nonblock 9 || { echo "Trwa inne wdrożenie albo kopia zapasowa."; exit 0; }
 
 caddy_reload() { docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile; }
 
