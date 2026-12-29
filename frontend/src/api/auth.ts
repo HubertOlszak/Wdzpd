@@ -2,13 +2,15 @@ import { apiUrl } from './client'
 
 export type Errors = Record<string, string>
 export type Account = { email: string; is_staff: boolean }
-type Failure = { ok: false; errors: Errors }
+type Failure = { ok: false; errors: Errors; invalidResetLink?: true }
 type Result = { ok: true; account?: Account } | Failure
 type Request =
   | { endpoint: 'login'; data: { email: string; password: string } }
   | { endpoint: 'registration'; data: { email: string; password1: string; password2: string; terms_accepted: boolean } }
   | { endpoint: 'registration/verify-email'; data: { key: string } }
   | { endpoint: 'registration/resend-email'; data: { email: string } }
+  | { endpoint: 'password/reset'; data: { email: string } }
+  | { endpoint: 'password/reset/confirm'; data: { uid: string; token: string; new_password1: string; new_password2: string } }
   | { endpoint: 'logout'; data: Record<string, never> }
 
 function failure(message: string): Failure {
@@ -58,6 +60,11 @@ export async function submitAuth({ endpoint, data }: Request): Promise<Result> {
       return { ok: true }
     }
     if (response.status !== 400 && response.status !== 403) return failure(fallback)
+
+    if (endpoint === 'password/reset/confirm' && response.status === 400 &&
+        body && (Object.hasOwn(body, 'uid') || Object.hasOwn(body, 'token'))) {
+      return { ok: false, errors: {}, invalidResetLink: true }
+    }
 
     const errors: Errors = {}
     for (const [field, value] of Object.entries(body)) {
