@@ -100,9 +100,11 @@ test.each([
 test('przejście z logowania do rejestracji czyści hasło', async () => {
   openPage('/logowanie', Response.json({}))
   await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+  expect(document.title).toBe('Zaloguj się · Wdzpd')
   fill('Hasło', password)
   fireEvent.click(screen.getAllByRole('link', { name: 'Załóż konto' })[0])
   expect(location.pathname).toBe('/rejestracja')
+  expect(document.title).toBe('Załóż konto · Wdzpd')
   expect(screen.getByLabelText('Hasło')).toHaveValue('')
 })
 

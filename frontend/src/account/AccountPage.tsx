@@ -61,7 +61,7 @@ export function AccountPage({ mode, onLogin, checkingSession }: {
 
   return (
     <main className={styles.card}>
-      <title>{title} · Wdzpd</title>
+      <title>{`${title} · Wdzpd`}</title>
       <h1>{title}</h1>
       {state?.activated && <p role="status">Konto jest aktywne. Możesz się zalogować.</p>}
       <form noValidate onSubmit={submit} aria-busy={busy}>
