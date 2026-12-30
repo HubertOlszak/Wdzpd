@@ -12,7 +12,7 @@ Instrukcja dla osoby, która ma postawić system na nowym serwerze albo odzyska�
 | Sekrety | plik `.env` na serwerze | Maciej |
 | Domena i rekordy DNS | Name.com | Maciej |
 | Wysyłanie e-maili | Resend | Maciej |
-| Logowanie przez Google | Google Cloud Console | osoba, która utworzyła klienta OAuth |
+| Logowanie przez Google | Google Cloud Console, osobny klient dla serwera | Maciej |
 
 **W kopii zapasowej są tylko baza i pliki z `media/`.** Reszty nie trzeba odtwarzać, tylko ustawić na nowo:
 
@@ -79,6 +79,12 @@ nano .env
 ```
 
 W `.env` uzupełniamy domenę, sekrety i dane SMTP według komentarzy w pliku. `BACKUP_URL` to adres kontenera na kopie; bez niego aplikacja działa, ale kopie nie powstają.
+
+Późniejszą zmianę w `.env` wczytuje to samo polecenie, które uruchamia aplikację. `flock` czeka na koniec wdrożenia albo kopii, żeby się z nimi nie zderzyć:
+
+```
+flock .git/deploy.lock docker compose up -d --wait
+```
 
 ### 5. Start
 
