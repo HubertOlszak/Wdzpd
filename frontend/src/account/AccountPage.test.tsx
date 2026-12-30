@@ -25,8 +25,12 @@ function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 
+function accountAction() {
+  return screen.getByRole('button', { name: /^(Zaloguj się|Załóż konto|Aktywuj konto|Wyślij link|Wysyłanie…)$/ })
+}
+
 function submit() {
-  fireEvent.click(screen.getByRole('button'))
+  fireEvent.click(accountAction())
 }
 
 const email = 'zofia@example.org'
@@ -34,7 +38,7 @@ const password = 'Testowe-hasło-123'
 
 test('rejestracja wymaga zgody, prawidłowego adresu i zgodnych haseł', async () => {
   const request = openPage('/rejestracja', Response.json({ detail: 'OK' }, { status: 201 }))
-  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+  await waitFor(() => expect(accountAction()).toBeEnabled())
   fill('Adres e-mail', 'zofia')
   fill('Hasło', 'test')
   submit()
@@ -46,7 +50,7 @@ test('rejestracja wymaga zgody, prawidłowego adresu i zgodnych haseł', async (
   fill('Powtórz hasło', password)
   fireEvent.click(screen.getByRole('checkbox'))
   submit()
-  expect(screen.getByRole('button')).toBeDisabled()
+  expect(accountAction()).toBeDisabled()
   expect(await screen.findByText('Sprawdź skrzynkę')).toBeVisible()
   expect(request).toHaveBeenCalledWith('/api/v1/auth/registration/', expect.objectContaining({
     method: 'POST', credentials: 'include',
@@ -67,7 +71,7 @@ test('aktywacja przekazuje klucz raz i usuwa go z adresu', async () => {
 test('logowanie i wylogowanie korzystają z sesji serwera', async () => {
   const request = openPage('/logowanie', Response.json({ user: { email } }))
   request.mockResolvedValueOnce(Response.json({ detail: 'OK' }))
-  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+  await waitFor(() => expect(accountAction()).toBeEnabled())
   fill('Adres e-mail', email)
   fill('Hasło', password)
   submit()
@@ -88,18 +92,18 @@ test.each([
   [502, {}, 'Nie udało się połączyć'],
 ])('pokazuje błędy API przy logowaniu (%i)', async (status, data, message) => {
   openPage('/logowanie', Response.json(data, { status }))
-  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+  await waitFor(() => expect(accountAction()).toBeEnabled())
   fill('Adres e-mail', email)
   fill('Hasło', password)
   submit()
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
-  expect(screen.getByRole('button')).toBeEnabled()
+  expect(accountAction()).toBeEnabled()
   if ('email' in data) expect(screen.getByLabelText('Adres e-mail')).toHaveAccessibleDescription(message)
 })
 
 test('przejście z logowania do rejestracji czyści hasło', async () => {
   openPage('/logowanie', Response.json({}))
-  await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
+  await waitFor(() => expect(accountAction()).toBeEnabled())
   expect(document.title).toBe('Zaloguj się · Wdzpd')
   fill('Hasło', password)
   fireEvent.click(screen.getAllByRole('link', { name: 'Załóż konto' })[0])

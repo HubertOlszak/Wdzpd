@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { submitAuth, type Account, type Errors } from '../api/auth'
 import styles from './Account.module.css'
 import { Field } from './Field'
+import { GoogleSignIn } from './GoogleSignIn'
 
 export function AccountPage({ mode, onLogin, checkingSession }: {
   mode: 'login' | 'register'
@@ -64,6 +65,8 @@ export function AccountPage({ mode, onLogin, checkingSession }: {
       <title>{`${title} · Wdzpd`}</title>
       <h1>{title}</h1>
       {state?.activated && <p role="status">Konto jest aktywne. Możesz się zalogować.</p>}
+      {!register && state?.googleError && <p role="alert">{state.googleError}</p>}
+      <GoogleSignIn disabled={busy || checkingSession} />
       <form noValidate onSubmit={submit} aria-busy={busy}>
         <Field name="email" label="Adres e-mail" error={errors.email} />
         {register ? <>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
 
 import { fetchHealth, type Health } from './api/health'
 import { AccountPage, Activation, ResendActivation } from './account/AccountPage'
 import { NewPassword, PasswordResetComplete, RequestPasswordReset } from './account/PasswordReset'
+import { GoogleCallback } from './account/GoogleSignIn'
 import { fetchAccount, submitAuth, type Account } from './api/auth'
 import styles from './account/Account.module.css'
 
@@ -29,10 +30,12 @@ function AccountNavigation() {
   const [sessionError, setSessionError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [sessionRevision, setSessionRevision] = useState(0)
+  const sessionRequest = useRef<AbortController | null>(null)
   const navigate = useNavigate()
 
   useEffect(() => {
     const controller = new AbortController()
+    sessionRequest.current = controller
     fetchAccount(controller.signal)
       .then(user => { if (!controller.signal.aborted) setAccount(user) })
       .catch(() => {
@@ -59,6 +62,7 @@ function AccountNavigation() {
   }
 
   function onLogin(user: Account) {
+    sessionRequest.current?.abort()
     setSessionError('')
     setAccount(user)
     navigate('/konto', { replace: true })
@@ -91,6 +95,7 @@ function AccountNavigation() {
           <Route path="/" element={<Home />} />
           <Route path="/logowanie" element={account ? <Navigate to="/konto" replace /> :
             <AccountPage key="login" mode="login" onLogin={onLogin} checkingSession={account === undefined} />} />
+          <Route path="/logowanie/google" element={<GoogleCallback onLogin={onLogin} />} />
           <Route path="/rejestracja" element={account ? <Navigate to="/konto" replace /> :
             <AccountPage key="register" mode="register" onLogin={onLogin} checkingSession={account === undefined} />} />
           <Route path="/konto" element={account ? <main className={styles.card}>
