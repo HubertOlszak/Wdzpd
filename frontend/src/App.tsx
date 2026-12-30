@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useNavigate } fr
 
 import { fetchHealth, type Health } from './api/health'
 import { AccountPage, Activation, ResendActivation } from './account/AccountPage'
+import { NewPassword, PasswordResetComplete, RequestPasswordReset } from './account/PasswordReset'
 import { fetchAccount, submitAuth, type Account } from './api/auth'
 import styles from './account/Account.module.css'
 
@@ -27,6 +28,7 @@ function AccountNavigation() {
   const [account, setAccount] = useState<Account | null>()
   const [sessionError, setSessionError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
+  const [sessionRevision, setSessionRevision] = useState(0)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -40,7 +42,7 @@ function AccountNavigation() {
         }
       })
     return () => controller.abort()
-  }, [])
+  }, [sessionRevision])
 
   async function logout() {
     if (loggingOut) return
@@ -60,6 +62,12 @@ function AccountNavigation() {
     setSessionError('')
     setAccount(user)
     navigate('/konto', { replace: true })
+  }
+
+  function onPasswordReset() {
+    setAccount(undefined)
+    setSessionError('')
+    setSessionRevision(revision => revision + 1)
   }
 
   return (
@@ -94,6 +102,9 @@ function AccountNavigation() {
             <main><p role="status">Sprawdzam sesję…</p></main>} />
           <Route path="/aktywacja/:klucz" element={<Activation />} />
           <Route path="/ponow-aktywacje" element={<ResendActivation />} />
+          <Route path="/reset-hasla" element={<RequestPasswordReset />} />
+          <Route path="/nowe-haslo/:uid?/:token?" element={<NewPassword onReset={onPasswordReset} />} />
+          <Route path="/reset-hasla/gotowe" element={<PasswordResetComplete />} />
           <Route path="*" element={<main><h1>Nie znaleziono strony</h1><Link to="/">Strona główna</Link></main>} />
         </Routes>
     </div>

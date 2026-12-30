@@ -3,27 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { submitAuth, type Account, type Errors } from '../api/auth'
 import styles from './Account.module.css'
-
-function Field({ name, label, error, hint }: {
-  name: 'email' | 'password' | 'password1' | 'password2'
-  label: string
-  error?: string
-  hint?: string
-}) {
-  const email = name === 'email'
-  return (
-    <div>
-      <label htmlFor={name}>{label}</label>
-      <input id={name} name={name} required type={email ? 'email' : 'password'}
-        autoComplete={email ? 'email' : name === 'password' ? 'current-password' : 'new-password'}
-        aria-invalid={!!error} aria-describedby={hint || error ? name + '-help' : undefined} />
-      <div id={name + '-help'}>
-        {hint && <small>{hint}</small>}
-        {error && <small role="alert">{error}</small>}
-      </div>
-    </div>
-  )
-}
+import { Field } from './Field'
 
 export function AccountPage({ mode, onLogin, checkingSession }: {
   mode: 'login' | 'register'
@@ -81,7 +61,7 @@ export function AccountPage({ mode, onLogin, checkingSession }: {
 
   return (
     <main className={styles.card}>
-      <title>{title} · Wdzpd</title>
+      <title>{`${title} · Wdzpd`}</title>
       <h1>{title}</h1>
       {state?.activated && <p role="status">Konto jest aktywne. Możesz się zalogować.</p>}
       <form noValidate onSubmit={submit} aria-busy={busy}>
@@ -101,12 +81,15 @@ export function AccountPage({ mode, onLogin, checkingSession }: {
         {errors.general && <p role="alert">{errors.general}</p>}
         <button disabled={busy || checkingSession}>{busy ? 'Wysyłanie…' : title}</button>
       </form>
-      {register
-        ? <p>Masz już konto? <Link to="/logowanie">Zaloguj się</Link></p>
-        : <>
-          <p>Nie masz konta? <Link to="/rejestracja">Załóż konto</Link></p>
-          <p><Link to="/ponow-aktywacje">Wyślij link aktywacyjny ponownie</Link></p>
-        </>}
+      <div className={styles.accountLinks}>
+        {register
+          ? <p>Masz już konto? <Link to="/logowanie">Zaloguj się</Link></p>
+          : <>
+            <p><Link to="/reset-hasla">Nie pamiętasz hasła?</Link></p>
+            <p>Nie masz konta? <Link to="/rejestracja">Załóż konto</Link></p>
+            <p><Link to="/ponow-aktywacje">Wyślij link aktywacyjny ponownie</Link></p>
+          </>}
+      </div>
     </main>
   )
 }
