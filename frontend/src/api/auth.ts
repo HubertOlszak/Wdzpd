@@ -6,6 +6,7 @@ type Failure = { ok: false; errors: Errors; invalidResetLink?: true }
 type Result = { ok: true; account?: Account } | Failure
 type Request =
   | { endpoint: 'login'; data: { email: string; password: string } }
+  | { endpoint: 'google'; data: { code: string } }
   | { endpoint: 'registration'; data: { email: string; password1: string; password2: string; terms_accepted: boolean } }
   | { endpoint: 'registration/verify-email'; data: { key: string } }
   | { endpoint: 'registration/resend-email'; data: { email: string } }
@@ -52,7 +53,7 @@ export async function submitAuth({ endpoint, data }: Request): Promise<Result> {
     if (endpoint === 'logout' && (response.ok || response.status === 401)) return { ok: true }
     const body = await response.json()
     if (response.ok) {
-      if (endpoint === 'login') {
+      if (endpoint === 'login' || endpoint === 'google') {
         const account = readAccount(body?.user)
         return account ? { ok: true, account } : failure(fallback)
       }
@@ -70,7 +71,7 @@ export async function submitAuth({ endpoint, data }: Request): Promise<Result> {
     for (const [field, value] of Object.entries(body)) {
       const message = Array.isArray(value) ? value.join(' ') : value
       if (typeof message !== 'string' || !message) continue
-      const name = Object.hasOwn(data, field) && field !== 'key' ? field : 'general'
+      const name = Object.hasOwn(data, field) && field !== 'key' && field !== 'code' ? field : 'general'
       errors[name] = [errors[name], message].filter(Boolean).join(' ')
     }
     return Object.keys(errors).length ? { ok: false, errors } : failure(fallback)

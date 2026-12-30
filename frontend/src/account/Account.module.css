@@ -168,6 +168,33 @@
   background: var(--color-text);
 }
 
+.google {
+  margin-block-end: var(--spacing-24);
+  padding-block-end: var(--spacing-16);
+  border-block-end: var(--control-border-width) solid var(--color-border);
+}
+
+.card .googleButton {
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: var(--control-border-width) solid var(--color-primary);
+}
+
+.card .googleButton:not(:disabled):hover {
+  color: var(--color-primary-hover);
+  background: var(--color-background);
+}
+
+.card .googleButton:disabled {
+  color: var(--color-text);
+}
+
+.card .google p {
+  margin: var(--spacing-8) 0 0;
+  font-size: var(--font-size-14);
+  text-align: center;
+}
+
 .card small {
   display: block;
   margin-top: var(--spacing-4);
