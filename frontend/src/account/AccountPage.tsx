@@ -65,6 +65,7 @@ export function AccountPage({ mode, onLogin, checkingSession }: {
       <title>{`${title} · Wdzpd`}</title>
       <h1>{title}</h1>
       {state?.activated && <p role="status">Konto jest aktywne. Możesz się zalogować.</p>}
+      {!register && state?.signInRequired && <p>Zaloguj się, żeby otworzyć konto.</p>}
       {!register && state?.googleError && <p role="alert">{state.googleError}</p>}
       <GoogleSignIn disabled={busy || checkingSession} />
       <form noValidate onSubmit={submit} aria-busy={busy}>

@@ -10,6 +10,7 @@ function openPage(path: string, response: Response, account?: { email: string; i
     if (args[0] === '/api/v1/auth/user/') {
       return Promise.resolve(account ? Response.json(account) : new Response(null, { status: 401 }))
     }
+    if (args[0] === '/api/v1/auth/token/refresh/') return Promise.resolve(new Response(null, { status: 401 }))
     return request(...args)
   }))
   render(<App />)

@@ -24,7 +24,7 @@ function readAccount(value: unknown): Account | null {
   return { email: value.email, is_staff: 'is_staff' in value && value.is_staff === true }
 }
 
-export async function fetchAccount(signal: AbortSignal): Promise<Account | null> {
+async function requestAccount(signal?: AbortSignal): Promise<Account | null> {
   const response = await fetch(apiUrl('/api/v1/auth/user/'), {
     credentials: 'include',
     headers: { Accept: 'application/json' },
@@ -35,6 +35,42 @@ export async function fetchAccount(signal: AbortSignal): Promise<Account | null>
   const account = readAccount(await response.json())
   if (!account) throw new Error('Nie udało się odczytać danych sesji.')
   return account
+}
+
+let recoveringAccount: Promise<Account | null> | undefined
+
+async function refreshAndReadAccount(): Promise<Account | null> {
+  const response = await fetch(apiUrl('/api/v1/auth/token/refresh/'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  })
+  if (response.status === 401) return null
+  if (!response.ok) throw new Error('Nie udało się odświeżyć sesji.')
+  return requestAccount()
+}
+
+function recoverAccount(): Promise<Account | null> {
+  if (!recoveringAccount) {
+    // Po uzyskaniu blokady inna karta mogła już odnowić wspólne ciasteczka.
+    const recovery = navigator.locks
+      ? navigator.locks.request('wdzpd-session-refresh', async () => {
+        const account = await requestAccount()
+        return account ?? refreshAndReadAccount()
+      })
+      : refreshAndReadAccount()
+    recoveringAccount = recovery.finally(() => { recoveringAccount = undefined })
+  }
+  return recoveringAccount
+}
+
+export async function fetchAccount(signal: AbortSignal): Promise<Account | null> {
+  const account = await requestAccount(signal)
+  signal.throwIfAborted()
+  if (account) return account
+  const recovered = await recoverAccount()
+  signal.throwIfAborted()
+  return recovered
 }
 
 export async function submitAuth({ endpoint, data }: Request): Promise<Result> {

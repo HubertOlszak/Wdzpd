@@ -11,8 +11,11 @@ function openPage(path: string) {
   history.replaceState(null, '', path)
   const post = vi.fn<typeof fetch>()
   const session = vi.fn(() => Promise.resolve(new Response(null, { status: 401 })))
-  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
-    input === '/api/v1/auth/user/' ? session() : post(input, init))
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input === '/api/v1/auth/user/') return session()
+    if (input === '/api/v1/auth/token/refresh/') return Promise.resolve(new Response(null, { status: 401 }))
+    return post(input, init)
+  })
   render(<App />)
   return { post, session }
 }

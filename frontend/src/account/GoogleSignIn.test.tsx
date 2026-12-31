@@ -23,7 +23,9 @@ async function prepareCallback(search: string, response = Response.json({ user: 
     if (url === endpoint && options?.method !== 'POST') {
       return Promise.resolve(Response.json({ authorization_url: googleUrl, state }))
     }
-    if (url === '/api/v1/auth/user/') return Promise.resolve(new Response(null, { status: 401 }))
+    if (url === '/api/v1/auth/user/' || url === '/api/v1/auth/token/refresh/') {
+      return Promise.resolve(new Response(null, { status: 401 }))
+    }
     expect(url).toBe(endpoint)
     expect(location.search).toBe('')
     expect(options).toMatchObject({

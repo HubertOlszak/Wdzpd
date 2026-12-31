@@ -34,14 +34,19 @@ export function GoogleSignIn({ disabled }: { disabled: boolean }) {
   )
 }
 
-export function GoogleCallback({ onLogin }: { onLogin: (account: Account) => void }) {
+export function GoogleCallback({ onLogin, checkingSession }: {
+  onLogin: (account: Account) => void
+  checkingSession: boolean
+}) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const attempt = useRef<ReturnType<typeof completeGoogleSignIn> | null>(null)
 
   useEffect(() => {
+    // Zachowaj parametry w routerze, ale usuń je z paska przed wymianą kodu.
+    if (window.location.search) window.history.replaceState(window.history.state, '', pathname)
+    if (checkingSession) return
     if (!attempt.current) {
-      window.history.replaceState(window.history.state, '', pathname)
       attempt.current = completeGoogleSignIn(search)
     }
 
@@ -52,7 +57,7 @@ export function GoogleCallback({ onLogin }: { onLogin: (account: Account) => voi
       else navigate('/logowanie', { replace: true, state: { googleError: result.error } })
     })
     return () => { active = false }
-  }, [navigate, onLogin, pathname, search])
+  }, [checkingSession, navigate, onLogin, pathname, search])
 
   return (
     <main className={styles.card}>
