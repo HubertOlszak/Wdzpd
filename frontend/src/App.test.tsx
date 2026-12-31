@@ -6,9 +6,10 @@ import { App } from './App'
 afterEach(() => vi.unstubAllGlobals())
 
 function stubFetch(result: Response | Error) {
-  const fetchMock = vi.fn<typeof fetch>(() =>
-    result instanceof Error ? Promise.reject(result) : Promise.resolve(result),
-  )
+  const fetchMock = vi.fn<typeof fetch>(input => {
+    if (input !== '/health') return Promise.resolve(new Response(null, { status: 401 }))
+    return result instanceof Error ? Promise.reject(result) : Promise.resolve(result)
+  })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -20,7 +21,7 @@ test('pokazuje, że backend działa', async () => {
 
   expect(screen.getByRole('status')).toHaveTextContent('Sprawdzam backend…')
   expect(await screen.findByText('Backend działa i ma połączenie z bazą.')).toBeVisible()
-  expect(fetchMock.mock.calls[0][0]).toBe('/health')
+  expect(fetchMock).toHaveBeenCalledWith('/health', expect.objectContaining({ signal: expect.any(AbortSignal) }))
 })
 
 test.each([

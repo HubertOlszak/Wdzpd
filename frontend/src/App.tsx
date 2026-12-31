@@ -95,7 +95,7 @@ function AccountNavigation() {
           <Route path="/" element={<Home />} />
           <Route path="/logowanie" element={account ? <Navigate to="/konto" replace /> :
             <AccountPage key="login" mode="login" onLogin={onLogin} checkingSession={account === undefined} />} />
-          <Route path="/logowanie/google" element={<GoogleCallback onLogin={onLogin} />} />
+          <Route path="/logowanie/google" element={<GoogleCallback onLogin={onLogin} checkingSession={account === undefined} />} />
           <Route path="/rejestracja" element={account ? <Navigate to="/konto" replace /> :
             <AccountPage key="register" mode="register" onLogin={onLogin} checkingSession={account === undefined} />} />
           <Route path="/konto" element={account ? <main className={styles.card}>
@@ -103,7 +103,7 @@ function AccountNavigation() {
             <h1>Moje konto</h1>
             <p>Zalogowano jako {account.email}.</p>
             <Link to="/">Wróć na stronę główną</Link>
-          </main> : account === null ? <Navigate to="/logowanie" replace /> :
+          </main> : account === null ? <Navigate to="/logowanie" replace state={{ signInRequired: true }} /> :
             <main><p role="status">Sprawdzam sesję…</p></main>} />
           <Route path="/aktywacja/:klucz" element={<Activation />} />
           <Route path="/ponow-aktywacje" element={<ResendActivation />} />
